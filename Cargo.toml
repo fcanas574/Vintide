@@ -1,0 +1,8 @@
+[package]
+name = "vintide"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Manage Wine bottles and launch Windows apps on macOS and Linux"
+repository = "https://github.com/fcanas574/Vintide"
+

@@ -1,0 +1,172 @@
+mod scan;
+use std::{
+    env, fs, io,
+    path::{Path, PathBuf},
+    process::{Command, ExitCode},
+};
+
+const HELP: &str = "Vintide • Wine bottle manager
+  vintide doctor
+  vintide list
+  vintide create NAME
+  vintide apps NAME
+  vintide config NAME
+  vintide run NAME FILE.exe|FILE.msi|FILE.lnk [ARGS...]
+  vintide exec NAME COMMAND [ARGS...]";
+
+fn root() -> io::Result<PathBuf> {
+    let path = if let Some(p) = env::var_os("VINTIDE_HOME") {
+        PathBuf::from(p)
+    } else {
+        PathBuf::from(env::var_os("HOME").ok_or(io::Error::other("Set HOME or VINTIDE_HOME"))?)
+            .join(if cfg!(target_os = "macos") {
+                "Library/Application Support/Vintide/Bottles"
+            } else {
+                ".local/share/vintide/bottles"
+            })
+    };
+    if !path.is_absolute() {
+        return Err(io::Error::other("Bottle root must be absolute"));
+    }
+    Ok(path)
+}
+fn valid(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name.trim() == name
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b" _-".contains(&b))
+}
+fn ready(p: &Path) -> bool {
+    p.symlink_metadata().is_ok_and(|m| m.is_dir())
+        && p.join(".vintide").is_file()
+        && p.join("drive_c").is_dir()
+}
+fn launch(cmd: &mut Command) -> io::Result<u8> {
+    let status = cmd.status().map_err(|e| {
+        io::Error::new(
+            e.kind(),
+            format!(
+                "Cannot start {:?} ({e}). Check VINTIDE_WINE.",
+                cmd.get_program()
+            ),
+        )
+    })?;
+    Ok(status.code().unwrap_or(1) as u8)
+}
+fn run() -> io::Result<u8> {
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    let action = args.first().and_then(|s| s.to_str()).unwrap_or("--help");
+    let mut wine = Command::new(env::var_os("VINTIDE_WINE").unwrap_or_else(|| "wine".into()));
+    match (action, args.len()) {
+        ("--help" | "-h", _) => {
+            println!("{HELP}");
+            return Ok(0);
+        }
+        ("--version", 1) => {
+            println!("{}", env!("CARGO_PKG_VERSION"));
+            return Ok(0);
+        }
+        ("doctor", 1) => {
+            println!("Bottles at {}", root()?.display());
+            return launch(wine.arg("--version"));
+        }
+        ("list", 1) => {
+            let mut names = vec![];
+            let entries = match fs::read_dir(root()?) {
+                Ok(r) => r,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(0),
+                Err(e) => return Err(e),
+            };
+            for entry in entries {
+                let e = entry?;
+                let n = e.file_name();
+                if n.to_str().is_some_and(valid) && ready(&e.path()) {
+                    names.push(n)
+                }
+            }
+            names.sort();
+            for n in names {
+                println!("{}", n.to_string_lossy())
+            }
+            return Ok(0);
+        }
+        ("create" | "config" | "apps", 2) | ("run" | "exec", 3..) => {}
+        _ => return Err(io::Error::other(HELP)),
+    }
+    let name = args[1]
+        .to_str()
+        .filter(|s| valid(s))
+        .ok_or(io::Error::other(
+            "Use 1–64 letters (A-Z), digits, spaces, - or _ without outer spaces",
+        ))?;
+    let path = root()?.join(name);
+    wine.env("WINEPREFIX", &path);
+    if action == "create" {
+        fs::create_dir_all(root()?)?;
+        fs::create_dir(&path).map_err(|e| {
+            io::Error::new(e.kind(), format!("Cannot create {} ({e})", path.display()))
+        })?;
+        let result = launch(wine.args(["wineboot", "-i"]));
+        if !matches!(result, Ok(0)) || !path.join("drive_c").is_dir() {
+            let _ = fs::remove_dir(&path);
+            return Err(io::Error::other(format!("Wine initialization failed at {}. Check vintide doctor and inspect any remaining files before retrying.",path.display())));
+        }
+        fs::write(path.join(".vintide"), "1\n")?;
+        println!("Created {name}");
+        return Ok(0);
+    }
+    if !ready(&path) {
+        return Err(io::Error::other(format!(
+            "No initialized bottle named {name}"
+        )));
+    }
+    match action {
+        "config" => launch(wine.arg("winecfg")),
+        "apps" => {
+            for app in scan::apps(&path)? {
+                println!("{}", app.display())
+            }
+            Ok(0)
+        }
+        "exec" => launch(wine.args(&args[2..])),
+        "run" => {
+            let file = Path::new(&args[2]).canonicalize()?;
+            if !file.is_file() {
+                return Err(io::Error::other("Choose a file"));
+            }
+            match file
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase()
+                .as_str()
+            {
+                "msi" => {
+                    wine.args(["msiexec", "/i"]);
+                }
+                "lnk" => {
+                    wine.args(["start", "/unix"]);
+                }
+                "exe" => {}
+                _ => return Err(io::Error::other("Choose an .exe, .msi or .lnk")),
+            }
+            launch(
+                wine.current_dir(file.parent().unwrap())
+                    .arg(file)
+                    .args(&args[3..]),
+            )
+        }
+        _ => unreachable!(),
+    }
+}
+fn main() -> ExitCode {
+    match run() {
+        Ok(code) => code.into(),
+        Err(e) => {
+            eprintln!("vintide: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}

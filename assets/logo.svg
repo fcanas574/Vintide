@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Vintide">
+<defs>
+<linearGradient id="sea" x2=".3" y2="1"><stop stop-color="#193458"/><stop offset="1" stop-color="#090c25"/></linearGradient>
+<linearGradient id="surf" x2="1" y2=".3"><stop stop-color="#6881ff"/><stop offset=".55" stop-color="#26dbec"/><stop offset="1" stop-color="#afffdc"/></linearGradient>
+</defs>
+<rect x="4" y="4" width="248" height="248" rx="57" fill="url(#sea)"/>
+<circle cx="135" cy="79" r="23" fill="#ff936b"/>
+<path fill="#eefbff" d="M29 64h49l38 73-26 44z"/>
+<path fill="url(#surf)" d="M57 158C146 183 125 39 231 46c-48 22-42 107-92 143-29 21-59 9-82-31Z"/>
+<path fill="#193458" d="M86 180q48 11 81-65-34 59-81 65"/>
+</svg>
