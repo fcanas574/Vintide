@@ -38,7 +38,7 @@ struct LauncherTile: View {
             Text(item.rawValue).font(.title2.bold()).minimumScaleFactor(0.78).lineLimit(1)
             HStack {
                 if installed {
-                    Button("View apps", action: view).actionStyle()
+                    Button("Open", action: view).actionStyle()
                     Button("Reinstall", action: install).actionStyle()
                 } else {
                     Button(action: install) {

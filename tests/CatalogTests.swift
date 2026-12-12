@@ -43,6 +43,9 @@ struct CatalogTests {
             }
             precondition(downloads == ["VC_redist.x86.exe", "VC_redist.x64.exe", item.package.file, item.package.file])
         }
+        let paths = "/Apps/Backup/steam.exe\n/Program Files (x86)/Steam/Steam.exe\n"
+        precondition(Launcher.steam.location(in: paths)?.path == "/Program Files (x86)/Steam/Steam.exe")
+        precondition(Launcher.steam.location(in: "/Downloads/SteamSetup.exe") == nil)
         // A nonzero exit and diagnostic text alone cannot tell us whether a new install succeeded.
         let diagnostic = "0130:err:environ:init_peb starting SteamSetup.exe in experimental wow64 mode"
         for scenario in ["missing", "new", "reinstall"] {
@@ -55,6 +58,7 @@ struct CatalogTests {
                     return scenario == "reinstall" || (scenario == "new" && attempted)
                         ? "/Program Files (x86)/Steam/Steam.exe" : "/Program Files/Other.exe"
                 case "run":
+                    precondition(args.count == 4 && args.last == "/S")
                     attempted = true
                     throw CommandError(details: diagnostic)
                 default: fatalError("An existing space must be reused")

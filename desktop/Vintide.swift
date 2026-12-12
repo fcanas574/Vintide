@@ -70,8 +70,9 @@ struct Library: View {
     @State private var review: LaunchRequest?
     @State private var incomingFile: URL?
     @State private var fileAfterCreate: URL?
+    @State private var installedSteam: URL?
     @State private var issue: InstallationIssue?
-    @State private var installedLaunchers = Set<Launcher>()
+    @State private var installedLaunchers: [Launcher: URL] = [:]
     @State private var pending: Launcher?
     @State private var search = ""
     @State private var apps: [String] = []
@@ -211,12 +212,22 @@ struct Library: View {
                           retry: { issue = nil; install(problem.launcher) },
                           viewSpace: { issue = nil; selected = problem.launcher.rawValue })
         }
+        .alert("Steam is installed", isPresented: Binding(get: { installedSteam != nil },
+            set: { if !$0 { installedSteam = nil } }), presenting: installedSteam) { file in
+            Button("Open Steam") { launch(Launcher.steam.rawValue, file) }
+            Button("Later", role: .cancel) {}
+        } message: { _ in
+            Text("Steam will download its first update when you open it. Keep the update window open until sign-in appears.")
+        }
         .alert("Install launcher", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { item in
             Button("Install") { install(item) }
             Button("Cancel", role: .cancel) {}
         } message: { item in
             let action = bottles.contains(item.rawValue) ? "Use the existing" : "Create a new"
-            Text("\(action) space for \(item.rawValue). Vintide will check for Microsoft Visual C++ and download any missing components. Follow the installer prompts and keep the default folder.")
+            let instructions = item == .steam
+                ? "After any Microsoft setup prompts, Steam installs automatically in its default folder."
+                : "Follow the installer prompts and keep the default folder."
+            Text("\(action) space for \(item.rawValue). \(instructions)")
         }
         .task(id: "\(revision):\(selected ?? catalogID)") {
             query = ""
@@ -352,8 +363,11 @@ struct Library: View {
                 if results.isEmpty { Text("No launchers match this search.").foregroundStyle(.secondary) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 225), spacing: 16)], spacing: 16) {
                     ForEach(results) { item in
-                        LauncherTile(item: item, existing: bottles.contains(item.rawValue), installed: installedLaunchers.contains(item),
-                                     install: { pending = item }, view: { selected = item.rawValue })
+                        LauncherTile(item: item, existing: bottles.contains(item.rawValue), installed: installedLaunchers[item] != nil,
+                                     install: { pending = item }, view: {
+                                         selected = item.rawValue
+                                         if let app = installedLaunchers[item] { launch(item.rawValue, app) }
+                                     })
                     }
                 }
                 Divider()
@@ -384,6 +398,7 @@ struct Library: View {
                 try await item.install(run: { try await execute($0, wine: wine) },
                                        progress: { message in await MainActor.run { activity = message } })
                 await reload(prefer: item.rawValue)
+                if item == .steam { installedSteam = installedLaunchers[item] }
             } catch {
                 await reload()
                 issue = error as? InstallationIssue ?? InstallationIssue(item, "Couldn’t check \(item.rawValue)",
@@ -432,7 +447,7 @@ struct Library: View {
                 }.actionStyle()
                 Button("Open File…") { chooseFile(bottle) }.actionStyle(primary: true)
             }.controlSize(.large)
-            if let item = Launcher(rawValue: bottle), !installedLaunchers.contains(item) && !scanning {
+            if let item = Launcher(rawValue: bottle), installedLaunchers[item] == nil && !scanning {
                 HStack {
                     Text("Your space is ready. Finish installing \(bottle) or open a file above.")
                         .foregroundStyle(.secondary)
@@ -533,10 +548,10 @@ struct Library: View {
     private func reload(prefer: String? = nil) async {
         do {
             bottles = try await execute(["list"], wine: wine).split(separator: "\n").map(String.init)
-            var detected = Set<Launcher>()
+            var detected: [Launcher: URL] = [:]
             for item in Launcher.allCases where bottles.contains(item.rawValue) {
-                if let paths = try? await execute(["apps", item.rawValue], wine: wine), item.isInstalled(in: paths) {
-                    detected.insert(item)
+                if let paths = try? await execute(["apps", item.rawValue], wine: wine) {
+                    detected[item] = item.location(in: paths)
                 }
             }
             installedLaunchers = detected

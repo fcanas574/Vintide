@@ -97,8 +97,11 @@ enum Launcher: String, CaseIterable, Identifiable {
         return parts.count >= 3 && !parts.lexicographicallyPrecedes([14, 44, 35211])
     }
 
-    func isInstalled(in paths: String) -> Bool {
-        paths.split(separator: "\n").contains { $0.lowercased().hasSuffix("/" + executable) }
+    func location(in paths: String) -> URL? {
+        let matches = paths.split(separator: "\n").filter { $0.lowercased().hasSuffix("/" + executable) }
+        let preferred = self == .steam ? "/steam/steam.exe" : "/win64/epicgameslauncher.exe"
+        let path = matches.first { $0.lowercased().hasSuffix(preferred) } ?? matches.first
+        return path.map { URL(filePath: String($0)) }
     }
 
     func install(run: ([String]) async throws -> String,
@@ -147,18 +150,23 @@ enum Launcher: String, CaseIterable, Identifiable {
             }
         }
         let installer = try await download(package, name: rawValue)
-        await progress("Follow the \(rawValue) setup window…")
-        let previouslyInstalled = isInstalled(in: try await run(["apps", rawValue]))
+        await progress(self == .steam ? "Installing Steam in your space…" : "Follow the \(rawValue) setup window…")
+        let previouslyInstalled = location(in: try await run(["apps", rawValue])) != nil
         var failure: Error?
-        do { _ = try await run(["run", rawValue, installer.path]) }
+        let command = ["run", rawValue, installer.path] + (self == .steam ? ["/S"] : [])
+        do { _ = try await run(command) }
         catch { failure = error }
         await progress("Looking for \(rawValue)…")
-        let found = isInstalled(in: try await run(["apps", rawValue]))
+        let found = location(in: try await run(["apps", rawValue])) != nil
         if previouslyInstalled && failure != nil && found {
             throw InstallationIssue(self, "Couldn’t confirm the reinstall",
                 "Your existing copy of \(rawValue) is still in this space. You can open it or try setup again.", error: failure)
         }
         guard found else {
+            if self == .steam {
+                throw InstallationIssue(self, "Steam setup didn’t finish",
+                    "The installer closed without adding Steam. Your space is saved. Try again or check the selected engine in the sidebar.", error: failure)
+            }
             throw InstallationIssue(self, "\(rawValue) setup didn’t finish",
                 "Your space is ready, but Vintide couldn’t find \(rawValue). Try again using the default folder. If you installed it elsewhere, choose View space, then Open File.", error: failure)
         }

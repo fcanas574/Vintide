@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.4.0-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.4.1-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -37,8 +37,8 @@ open target/build.noindex/Vintide.app
 ```
 
 1. Choose **Install Sikarugir** or select **Wine Stable**. To switch later, use the gear menu → **Choose engine**. This setting applies to all spaces.
-2. In **Discover**, select **Install** under Steam or Epic Games Launcher. Follow the prompts and keep the default installation folder.
-3. Select the space and click **Open** beside your app. For your own installers and shortcuts, use **New Space → Open File**.
+2. In **Discover**, select **Install** under Steam or Epic Games Launcher. Finish any Microsoft setup prompts. Steam installs automatically. For Epic, follow the installer and keep the default folder.
+3. Click **Open** in Discover. On first launch, let Steam finish downloading its update. For your own installers and shortcuts, use **New Space → Open File**.
 
 Setup preserves your existing Wine selection. Vintide uses the engine directly, so features specific to the separate Sikarugir wrapper are unavailable. On macOS 26 and later,
 controls use Liquid Glass. Earlier versions use standard Mac controls.
