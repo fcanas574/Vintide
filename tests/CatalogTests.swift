@@ -3,6 +3,14 @@ import Foundation
 @main
 struct CatalogTests {
     static func main() async throws {
+        func engines(_ major: Int, _ minor: Int = 0) -> [Engine] {
+            Engine.choices(on: .init(majorVersion: major, minorVersion: minor, patchVersion: 0), appleSilicon: true)
+        }
+        precondition(engines(14, 5) == [.stable])
+        precondition(engines(14, 6) == [.sikarugir, .stable])
+        precondition(engines(27) == [.sikarugir, .stable])
+        precondition(engines(28).isEmpty)
+        precondition(Engine.stable.path != Engine.sikarugir.path)
         let old = "Installed REG_DWORD 0x1\r\nVersion REG_SZ 14.42.34433.0\r\n"
         let current = "Installed REG_DWORD 0x1\r\nVersion REG_SZ v14.44.35211.00\r\nlog"
         precondition(!Launcher.runtimeReady(old))

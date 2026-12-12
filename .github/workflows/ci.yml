@@ -17,7 +17,7 @@ jobs:
       - if: runner.os == 'macOS'
         run: |
           bash desktop/build.sh
-          swiftc -parse-as-library desktop/Catalog.swift tests/CatalogTests.swift -o target/test-catalog
+          swiftc -parse-as-library desktop/Catalog.swift desktop/Runtime.swift tests/CatalogTests.swift -o target/test-catalog
           target/test-catalog
       - if: runner.os == 'Linux'
         run: |

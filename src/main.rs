@@ -59,6 +59,10 @@ fn run() -> io::Result<u8> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let action = args.first().and_then(|s| s.to_str()).unwrap_or("--help");
     let mut wine = Command::new(env::var_os("VINTIDE_WINE").unwrap_or_else(|| "wine".into()));
+    // Only the child engine should load the template's compatibility libraries.
+    if let Some(libraries) = env::var_os("VINTIDE_ENGINE_LIBS") {
+        wine.env("DYLD_LIBRARY_PATH", libraries);
+    }
     match (action, args.len()) {
         ("--help" | "-h", _) => {
             println!("{HELP}");

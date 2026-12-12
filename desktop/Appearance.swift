@@ -1,0 +1,73 @@
+import SwiftUI
+
+extension View {
+    @ViewBuilder func actionStyle(primary: Bool = false) -> some View {
+        if #available(macOS 26, *) {
+            if primary { self.buttonStyle(.glassProminent) }
+            else { self.buttonStyle(.glass) }
+        } else if primary {
+            self.buttonStyle(.borderedProminent)
+        } else {
+            self.buttonStyle(.bordered)
+        }
+    }
+
+    @ViewBuilder func floatingBar() -> some View {
+        if #available(macOS 26, *) {
+            self.glassEffect(.regular, in: .capsule)
+        } else {
+            self.background(.regularMaterial, in: Capsule())
+        }
+    }
+}
+
+struct LauncherTile: View {
+    let item: Launcher
+    let existing: Bool
+    let install: () -> Void
+    let view: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: item == .steam ? "gamecontroller.fill" : "shield.lefthalf.filled")
+                .font(.system(size: 28, weight: .medium))
+                .frame(height: 36)
+            Spacer(minLength: 18)
+            Text(item == .steam ? "Valve" : "Epic Games").font(.callout).opacity(0.85)
+            Text(item.rawValue).font(.title2.bold()).minimumScaleFactor(0.78).lineLimit(1)
+            HStack {
+                if existing {
+                    Button("View apps", action: view).actionStyle()
+                    Button("Reinstall", action: install).actionStyle()
+                } else {
+                    Button(action: install) {
+                        Label("Install", systemImage: "arrow.down.circle").padding(.horizontal, 5)
+                    }.actionStyle()
+                }
+            }.controlSize(.large).padding(.top, 5)
+        }
+        .foregroundStyle(.white).padding(20)
+        .frame(maxWidth: .infinity, minHeight: 202, alignment: .leading)
+        .background {
+            ZStack {
+                LinearGradient(colors: item == .steam
+                    ? [Color(red: 0.08, green: 0.54, blue: 0.68), Color(red: 0.04, green: 0.10, blue: 0.24)]
+                    : [Color(red: 0.53, green: 0.35, blue: 0.84), Color(red: 0.13, green: 0.08, blue: 0.25)],
+                    startPoint: .topTrailing, endPoint: .bottomLeading)
+                Canvas { context, size in
+                    for index in 0..<16 {
+                        let y = CGFloat(index) * 5
+                        var curve = Path()
+                        curve.move(to: CGPoint(x: 0, y: 36 + y))
+                        curve.addCurve(to: CGPoint(x: size.width, y: y - 18),
+                            control1: CGPoint(x: size.width * 0.68, y: 135 + y),
+                            control2: CGPoint(x: size.width * 0.6, y: y * 1.8))
+                        context.stroke(curve, with: .color(.white.opacity(0.15)), lineWidth: 1)
+                    }
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .environment(\.colorScheme, .dark)
+    }
+}

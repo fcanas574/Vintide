@@ -21,7 +21,7 @@ struct Package {
             hash.update(data: bytes)
         }
         guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == digest else {
-            throw SetupError("The publisher's file for \(file) differs from this catalog. Update Vintide or use Run File with your own installer.")
+            throw SetupError("The publisher's file for \(file) differs from this catalog. Update Vintide or use Open File with your own installer.")
         }
     }
 
@@ -82,7 +82,7 @@ enum Launcher: String, CaseIterable, Identifiable {
         defer { try? FileManager.default.removeItem(at: folder) }
         let names = try await run(["list"]).split(separator: "\n")
         if !names.contains(Substring(rawValue)) {
-            await progress("Creating \(rawValue) bottle…")
+            await progress("Creating \(rawValue) space…")
             _ = try await run(["create", rawValue])
         }
         for (arch, dependency) in Self.dependencies {
@@ -97,7 +97,7 @@ enum Launcher: String, CaseIterable, Identifiable {
             let file = try await fetch(dependency, folder)
             await progress("Complete the Visual C++ \(arch) installer…")
             _ = try await run(["run", rawValue, file.path, "/install", "/norestart"])
-            guard await installed() else { throw SetupError("Visual C++ \(arch) was not detected. Retry setup in the same bottle.") }
+            guard await installed() else { throw SetupError("Visual C++ \(arch) was not detected. Retry setup in the same space.") }
         }
         await progress("Downloading \(rawValue)…")
         let installer = try await fetch(package, folder)
@@ -105,7 +105,7 @@ enum Launcher: String, CaseIterable, Identifiable {
         _ = try await run(["run", rawValue, installer.path])
         let paths = try await run(["apps", rawValue])
         guard paths.split(separator: "\n").contains(where: { $0.lowercased().hasSuffix("/" + executable) }) else {
-            throw SetupError("Setup exited without a detected \(rawValue) executable. Check the bottle or use Run File for a custom location.")
+            throw SetupError("Setup exited without a detected \(rawValue) executable. Check your space or use Open File for a custom location.")
         }
     }
 }

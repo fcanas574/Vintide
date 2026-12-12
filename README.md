@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.2.0-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.3.0-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -13,7 +13,10 @@ Keep an old drawing tool in one bottle and a game in another. Each bottle
 has its own C: drive, registry and Wine settings. Install a program once,
 then find it in the library or launch it from a script.
 
-The Mac app can install [Wine Stable](https://github.com/Gcenx/macOS_Wine_builds) for you or use an existing Wine installation.
+On Mac, each bottle appears as a **space**. Vintide offers the [Sikarugir Wine engine 10.0 revision 8](https://github.com/Sikarugir-App/Engines)
+first on macOS 14.6 and later, with [Wine Stable](https://github.com/Gcenx/macOS_Wine_builds) as an alternative.
+It downloads the engine and required [support libraries](https://github.com/Sikarugir-App/Template) from their publishers.
+You can also choose your own Wine executable.
 Compatibility depends on your Wine build and the program. Bottles share
 your user permissions, so only run software you trust.
 
@@ -21,7 +24,10 @@ your user permissions, so only run software you trust.
 
 On macOS 13 or later, get the [Apple Silicon preview](https://github.com/fcanas574/Vintide/releases)
 or build from source with stable [Rust](https://rustup.rs/) and the Xcode command line tools.
-The preview is ad hoc signed and macOS may block it. Wine Stable requires Rosetta on Apple Silicon.
+The preview is ad hoc signed and macOS may block it. Both downloads require Rosetta on Apple silicon.
+[Apple ends general Rosetta support after macOS 27](https://developer.apple.com/news?id=w5ngl9k2).
+On Apple silicon running macOS 28 or later, Vintide hides these downloads. Running
+Windows apps there requires a compatible local build, which we haven't verified.
 
 ```sh
 git clone https://github.com/fcanas574/Vintide.git
@@ -30,9 +36,12 @@ bash desktop/build.sh
 open target/Vintide.app
 ```
 
-1. If Wine is missing, choose **Install Wine** on first launch. Vintide verifies the download before unpacking it under `~/Library/Application Support/Vintide/Runtimes`. Reopen setup from **Wine Runtime → Set Up Wine**.
-2. In **Discover**, choose **Steam** or **Epic Games Launcher**. Review the bottle name and click **Install**. Follow the Microsoft Visual C++ prompts and the launcher installer. Keep the default installation folder.
-3. Open the bottle and click **Run** beside the launcher. To use your own software, choose **New Bottle → Run File** and select an EXE, MSI or LNK.
+1. Choose **Install Sikarugir** or select **Wine Stable**. To switch later, use the gear menu → **Choose engine**. This setting applies to all spaces.
+2. In **Discover**, select **Install** under Steam or Epic Games Launcher. Follow the prompts and keep the default installation folder.
+3. Select the space and click **Open** beside your app. For your own installers and shortcuts, use **New Space → Open File**.
+
+Setup preserves your existing Wine selection. Vintide uses the engine directly, so features specific to the separate Sikarugir wrapper are unavailable. On macOS 26 and later,
+controls use Liquid Glass. Earlier versions use standard Mac controls.
 
 The [catalog](desktop/Catalog.swift) checks the x86 and x64 runtimes before each install.
 Retrying reuses the named bottle and skips current dependencies. Each download must match its pinned SHA-256.
@@ -69,7 +78,7 @@ and `~/.local/share/vintide/bottles` on Linux.
 
 The Rust scanner looks for executables in both Program Files directories
 and the users folder. It skips symbolic links. You may see helper tools
-alongside your app. Use **Run File** for custom install locations.
+alongside your app. Use **Open File** for custom install locations.
 [See the measurements and reproduce the scan](PERFORMANCE.md).
 
 ## Roadmap

@@ -1,53 +1,104 @@
 import CryptoKit
 import Foundation
 
-enum ManagedWine {
-    private static let version = "11.0_1"
-    private static let archive = URL(string:
-        "https://github.com/Gcenx/macOS_Wine_builds/releases/download/\(version)/wine-stable-\(version)-macos-x64.tar.xz")!
-    private static let checksum = "b50dc50ec7f41d58b115a6b685d4d1315ba3c797bd3aa0f49213f2703cb82388"
+enum Engine: String, CaseIterable, Identifiable {
+    case sikarugir = "Sikarugir"
+    case stable = "Wine Stable"
+    var id: String { rawValue }
+
+    static func choices(on version: OperatingSystemVersion, appleSilicon: Bool) -> [Engine] {
+        if appleSilicon && version.majorVersion >= 28 { return [] }
+        if version.majorVersion < 14 || (version.majorVersion == 14 && version.minorVersion < 6) {
+            return [.stable]
+        }
+        return [.sikarugir, .stable]
+    }
+
+    static var available: [Engine] {
+        #if arch(arm64)
+        let appleSilicon = true
+        #else
+        let appleSilicon = false
+        #endif
+        return choices(on: ProcessInfo.processInfo.operatingSystemVersion, appleSilicon: appleSilicon)
+    }
+
+    private var version: String { self == .stable ? "11.0_1" : "sikarugir-10.0_8" }
+    private var archive: URL {
+        switch self {
+        case .stable: return URL(string: "https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.0_1/wine-stable-11.0_1-macos-x64.tar.xz")!
+        case .sikarugir: return URL(string: "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_8.tar.xz")!
+        }
+    }
+    private var checksum: String {
+        self == .stable ? "b50dc50ec7f41d58b115a6b685d4d1315ba3c797bd3aa0f49213f2703cb82388"
+            : "2a6bcf2a3bf13cddf825599b6bc1e3659cbf71e1282c6d77141a92f6ac8d4c68"
+    }
     private static let root = URL.applicationSupportDirectory
         .appending(path: "Vintide/Runtimes", directoryHint: .isDirectory)
-    private static let executable = "Wine Stable.app/Contents/Resources/wine/bin/wine"
-    static var path: String { root.appending(path: version).appending(path: executable).path }
+    private var executable: String {
+        self == .stable ? "Wine Stable.app/Contents/Resources/wine/bin/wine" : "wswine.bundle/bin/wine"
+    }
+    var path: String { Self.root.appending(path: version).appending(path: executable).path }
+    var installed: Bool { FileManager.default.isExecutableFile(atPath: path) }
+    var size: String { self == .stable ? "185 MB" : "260 MB" }
 
     private struct Failure: LocalizedError {
         let errorDescription: String?
         init(_ message: String) { errorDescription = message }
     }
 
-    static func install() async throws -> String {
+    static func libraries(in directory: URL) -> String {
+        let frameworks = directory.appending(path: "Template-1.0.30.app/Contents/Frameworks")
+        return [frameworks.path, frameworks.appending(path: "GStreamer.framework/Libraries").path,
+                directory.appending(path: "wswine.bundle/lib/wine/x86_64-unix").path].joined(separator: ":")
+    }
+
+    var directory: URL { Self.root.appending(path: version) }
+
+    func install() async throws -> String {
         let files = FileManager.default
-        if files.isExecutableFile(atPath: path) {
-            try checkWine(path)
+        guard Self.available.contains(self) else { throw Failure("This engine needs a different macOS version.") }
+        if installed {
+            try checkWine(in: directory)
             return path
         }
+        // Stage on the destination volume so an interrupted extraction is never selected.
+        let stage = Self.root.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try files.createDirectory(at: stage, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: stage) }
+        try await unpack(archive, digest: checksum, into: stage)
+        if self == .sikarugir {
+            let template = URL(string: "https://github.com/Sikarugir-App/Template/releases/download/v1.0/Template-1.0.30.tar.xz")!
+            try await unpack(template, digest: "addfb59e7eebf19a8a5cd119f968c73c6ab81ef0b3f6b47d4ebc74383e920eca",
+                             into: stage, member: "Template-1.0.30.app/Contents/Frameworks")
+        }
+        try Task.checkCancellation()
+        try checkWine(in: stage)
+        try files.moveItem(at: stage, to: directory)
+        return path
+    }
+
+    private func unpack(_ archive: URL, digest: String, into stage: URL, member: String? = nil) async throws {
+        let files = FileManager.default
         let (file, response) = try await URLSession.shared.download(from: archive)
         defer { try? files.removeItem(at: file) }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw Failure("Wine Stable is unavailable. Retry the download or choose an existing Wine executable.")
+            throw Failure("\(rawValue) is unavailable. Try again or choose another engine.")
         }
-        try verify(file)
+        try verify(file, digest: digest)
 
-        // Stage on the destination volume so an interrupted extraction is never selected.
-        let stage = root.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try files.createDirectory(at: stage, withIntermediateDirectories: true)
-        defer { try? files.removeItem(at: stage) }
         let tar = Process()
         tar.executableURL = URL(filePath: "/usr/bin/tar")
-        tar.arguments = ["-xf", file.path, "-C", stage.path]
+        tar.arguments = ["-xf", file.path, "-C", stage.path] + [member].compactMap { $0 }
         try tar.run()
         tar.waitUntilExit()
         guard tar.terminationStatus == 0 else {
             throw Failure("Could not unpack Wine. Check available storage and retry.")
         }
-        try Task.checkCancellation()
-        try checkWine(stage.appending(path: executable).path)
-        try files.moveItem(at: stage, to: root.appending(path: version))
-        return path
     }
 
-    private static func verify(_ file: URL) throws {
+    private func verify(_ file: URL, digest: String) throws {
         var hash = SHA256()
         let input = try FileHandle(forReadingFrom: file)
         defer { try? input.close() }
@@ -55,14 +106,25 @@ enum ManagedWine {
             try Task.checkCancellation()
             hash.update(data: block)
         }
-        guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == checksum else {
-            throw Failure("Wine failed the SHA-256 check. The download was discarded. Please retry.")
+        guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == digest else {
+            throw Failure("The download did not match the expected file. Please try again.")
         }
     }
 
-    private static func checkWine(_ binary: String) throws {
+    private func checkWine(in folder: URL) throws {
+        let binary = folder.appending(path: executable)
+        try probe(binary, in: folder)
+        try probe(binary.deletingLastPathComponent().appending(path: "wineserver"), in: folder)
+    }
+
+    private func probe(_ binary: URL, in folder: URL) throws {
         let wine = Process()
-        wine.executableURL = URL(filePath: binary)
+        wine.executableURL = binary
+        if self == .sikarugir {
+            var env = ProcessInfo.processInfo.environment
+            env["DYLD_LIBRARY_PATH"] = Self.libraries(in: folder)
+            wine.environment = env
+        }
         wine.arguments = ["--version"]
         do {
             try wine.run()
@@ -71,6 +133,6 @@ enum ManagedWine {
         } catch {
             throw Failure("Wine requires Rosetta on Apple Silicon. \(error.localizedDescription)")
         }
-        throw Failure("Wine failed its startup check. Choose another Wine executable.")
+        throw Failure("\(rawValue) could not start. Try another engine.")
     }
 }
