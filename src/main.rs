@@ -10,6 +10,7 @@ const HELP: &str = "Vintide • Wine bottle manager
   vintide list
   vintide create NAME
   vintide apps NAME
+  vintide icon FILE.exe
   vintide config NAME
   vintide run NAME FILE.exe|FILE.msi|FILE.lnk [ARGS...]
   vintide exec NAME COMMAND [ARGS...]";
@@ -55,6 +56,42 @@ fn launch(cmd: &mut Command) -> io::Result<u8> {
     })?;
     Ok(status.code().unwrap_or(1) as u8)
 }
+// Map the executable so even large games only page in their resource data.
+fn icon(path: &Path) -> io::Result<u8> {
+    use io::Write;
+    if !path.is_file() {
+        return Ok(1);
+    }
+    let map = pelite::FileMap::open(path)?;
+    let Ok(pe) = pelite::PeFile::from_bytes(map.as_ref()) else {
+        return Ok(1);
+    };
+    let Ok(resources) = pe.resources() else {
+        return Ok(1);
+    };
+    for (_, group) in resources.icons().flatten().take(8) {
+        let entries = group.entries();
+        if entries.is_empty() || entries.len() > 64 {
+            continue;
+        }
+        let mut size = 0;
+        if !entries.iter().all(|entry| {
+            size += entry.bytes_in_resource() as u64;
+            size <= 4 * 1024 * 1024
+                && group
+                    .image(entry.nId)
+                    .is_ok_and(|image| image.len() == entry.bytes_in_resource() as usize)
+        }) {
+            continue;
+        }
+        let mut bytes = Vec::new();
+        group.write(&mut bytes)?;
+        io::stdout().write_all(&bytes)?;
+        return Ok(0);
+    }
+    Ok(1)
+}
+
 fn run() -> io::Result<u8> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     let action = args.first().and_then(|s| s.to_str()).unwrap_or("--help");
@@ -72,6 +109,7 @@ fn run() -> io::Result<u8> {
             println!("{}", env!("CARGO_PKG_VERSION"));
             return Ok(0);
         }
+        ("icon", 2) => return icon(Path::new(&args[1])),
         ("doctor", 1) => {
             println!("Bottles at {}", root()?.display());
             return launch(wine.arg("--version"));

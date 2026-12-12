@@ -1,8 +1,11 @@
 [package]
 name = "vintide"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2021"
 license = "MIT"
 description = "Manage Wine bottles and launch Windows apps on macOS and Linux"
 repository = "https://github.com/fcanas574/Vintide"
+
+[dependencies]
+pelite = { version = "0.10", default-features = false, features = ["std", "mmap"] }
 

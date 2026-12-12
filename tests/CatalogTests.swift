@@ -4,6 +4,7 @@ import Foundation
 struct CatalogTests {
     static func main() async throws {
         try checkSpaceFiles()
+        try checkLibrary()
         try await checkMouseRecovery()
         func engines(_ major: Int, _ minor: Int = 0) -> [Engine] {
             Engine.choices(on: .init(majorVersion: major, minorVersion: minor, patchVersion: 0), appleSilicon: true)
@@ -112,6 +113,43 @@ struct CatalogTests {
         let expected = ["steamwebhelper.exe", "epicgameslauncher.exe", "epicwebhelper.exe"]
         precondition(added == Set(expected.map { "HKCU\\Software\\Wine\\AppDefaults\\\($0)\\X11 Driver" }))
         try await MouseRecovery.prepare(space) { _ in preconditionFailure("Repeated setup") }
+    }
+
+    static func checkLibrary() throws {
+        let drive = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: drive) }
+        func put(_ path: String, _ contents: String = "") throws -> URL {
+            let url = drive.appending(path: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(contents.utf8).write(to: url)
+            return url
+        }
+        let steam = try put("Program Files/Steam/steam.exe")
+        let game = try put("Program Files/Steam/steamapps/common/Test Game/Test Game.exe")
+        let helper = try put("Program Files/Steam/bin/helper.exe")
+        let standalone = try put("Program Files/Studio/Draw.exe")
+        let epic = try put("Program Files/Epic Games/Launcher/Win64/EpicGamesLauncher.exe")
+        let other = try put("Program Files/Epic Games/Town/Town.exe")
+        let manifests = "ProgramData/Epic/EpicGamesLauncher/Data/Manifests/"
+        _ = try put(manifests + "town.item", #"{"DisplayName":"Town","InstallLocation":"C:\\Program Files\\Epic Games\\Town","LaunchExecutable":"Town.exe"}"#)
+        let metadata = """
+        "appid" "42"
+        "name" "Test Game"
+        "installdir" "Test Game"
+        "StateFlags" "4"
+        """
+        let folder = "Program Files/Steam/steamapps/"
+        _ = try put(folder + "appmanifest_42.acf", metadata)
+        _ = try put(folder + "appmanifest_45.acf", metadata.replacingOccurrences(of: "42", with: "45").replacingOccurrences(of: "\"4\"", with: "\"2\""))
+        _ = try put(folder + "appmanifest_46.acf", metadata.replacingOccurrences(of: "42", with: "-bad"))
+        let paths = [steam, game, helper, standalone, epic, other].map(\.path).joined(separator: "\n")
+        let apps = AppLibrary.installed(paths, drive: drive)
+        precondition(apps.map(\.title) == ["Draw", "Epic Games Launcher", "Steam", "Test Game", "Town"])
+        precondition(apps[0].command(in: "A") == ["run", "A", standalone.path])
+        precondition(apps[3].icon == game)
+        precondition(apps[3].command(in: "A") == ["run", "A", steam.path, "-applaunch", "42"])
+        precondition(apps[4].command(in: "B") == ["exec", "B", "start",
+            "com.epicgames.launcher://apps/C%3A%2FProgram%20Files%2FEpic%20Games%2FTown?action=launch&silent=true"])
     }
 
     static func checkSpaceFiles() throws {

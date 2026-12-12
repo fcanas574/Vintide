@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 private func execute(_ args: [String], wine: String) async throws -> String {
-    if args.first == "run", args.count >= 3,
+    if args.count >= 3, args.first == "run" || (args.first == "exec" && args[2] == "start"),
        let space = try? SpaceStorage.checkedSpace(args[1]) {
         // Older/custom engines may lack reg.exe. Never block a launch on this preference.
         try? await MouseRecovery.prepare(space) { command in
@@ -84,7 +84,9 @@ struct Library: View {
     @State private var installedLaunchers: [Launcher: URL] = [:]
     @State private var pending: Launcher?
     @State private var search = ""
-    @State private var apps: [String] = []
+    @State private var apps: [LibraryApp] = []
+    @State private var executables: [LibraryApp] = []
+    @State private var showAllFiles = false
     @State private var query = ""
     @State private var creating = false
     @State private var name = ""
@@ -246,22 +248,26 @@ struct Library: View {
                 : "Follow the installer prompts and keep the default folder."
             Text("\(action) space for \(item.rawValue). \(instructions)")
         }
-        .task(id: "\(revision):\(selected ?? catalogID)") {
+        .onChange(of: selected) { _ in
             query = ""
+            showAllFiles = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if selected != catalogID && !scanning { revision += 1 }
+        }
+        .task(id: "\(revision):\(selected ?? catalogID)") {
             apps = []
+            executables = []
             scanning = false
             guard let selected, selected != catalogID else { return }
             scanning = true
             do {
                 let result = try await execute(["apps", selected], wine: wine)
+                let drive = try SpaceStorage.checkedSpace(selected).appending(path: "drive_c")
+                let items = await Task.detached { AppLibrary.installed(result, drive: drive) }.value
                 guard !Task.isCancelled else { return }
-                let paths = result.components(separatedBy: .newlines).filter { !$0.isEmpty }
-                if let launcher = Launcher(rawValue: selected) {
-                    apps = paths.sorted { lhs, rhs in
-                        lhs.lowercased().hasSuffix("/" + launcher.executable) &&
-                        !rhs.lowercased().hasSuffix("/" + launcher.executable)
-                    }
-                } else { apps = paths }
+                apps = items
+                executables = result.split(separator: "\n").map { .plain(URL(filePath: String($0))) }
             } catch {
                 guard !Task.isCancelled else { return }
                 notice = error.localizedDescription
@@ -461,7 +467,8 @@ struct Library: View {
     }
 
     private func applications(_ bottle: String) -> some View {
-        let matches = apps.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
+        let visible = showAllFiles ? executables : apps
+        let matches = visible.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text(bottle).font(.largeTitle.bold()).lineLimit(1)
@@ -475,6 +482,8 @@ struct Library: View {
                         }
                         Divider()
                     }
+                    Toggle("Show all executable files", isOn: $showAllFiles)
+                    Divider()
                     deleteButton(bottle)
                 } label: { Image(systemName: "ellipsis.circle") }
                     .menuStyle(.borderlessButton).fixedSize().help("Space options").accessibilityLabel("Space options")
@@ -496,31 +505,41 @@ struct Library: View {
                     Button("Continue setup") { install(item) }.actionStyle(primary: true)
                 }.padding(14).background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
             }
-            HStack {
-                TextField("Filter applications", text: $query).textFieldStyle(.roundedBorder)
+            HStack(spacing: 10) {
+                Text(showAllFiles ? "All files" : "Apps & Games").font(.title3.bold())
+                Text("\(matches.count)").foregroundStyle(.secondary).monospacedDigit()
+                Spacer()
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Search", text: $query).textFieldStyle(.plain)
+                    if !query.isEmpty {
+                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain)
+                    }
+                }.padding(.horizontal, 12).padding(.vertical, 7).frame(maxWidth: 195).floatingBar()
                 Button { Task { await reload() } } label: {
                     Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
-                }.keyboardShortcut("r")
-            }
+                }.actionStyle().keyboardShortcut("r").help("Refresh apps")
+            }.padding(.top, 10)
+            Divider()
             if scanning {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if matches.isEmpty {
-                Text(apps.isEmpty ? "Use Open File to open a Windows installer or application." : "No matching apps.")
+                Text(visible.isEmpty ? "Use Open File to open a Windows installer or application." : "No matching apps.")
                     .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(matches, id: \.self) { path in
-                    let file = URL(fileURLWithPath: path)
-                    HStack(spacing: 12) {
-                        Image(systemName: "app.dashed").font(.title).foregroundStyle(.teal)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(file.deletingPathExtension().lastPathComponent).font(.headline)
-                            Text(file.deletingLastPathComponent().lastPathComponent).font(.caption).help(path)
-                                .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 138, maximum: 178), spacing: 12)], spacing: 8) {
+                        ForEach(matches) { app in
+                            AppTile(app: app) {
+                                if app.launcher != nil {
+                                    guard engineReady else { showSetup(); return }
+                                    runApp(LaunchRequest(space: bottle, app: app.file, installers: []),
+                                           with: [], game: app)
+                                } else { launch(bottle, app.file) }
+                            }
                         }
-                        Spacer()
-                        Button("Open") { launch(bottle, file) }.actionStyle()
-                    }.padding(.vertical, 6)
-                }.listStyle(.inset)
+                    }
+                }
             }
         }.padding(24).disabled(activity != nil)
     }
@@ -562,7 +581,7 @@ struct Library: View {
         }
     }
 
-    private func runApp(_ request: LaunchRequest, with installers: [NearbyInstaller]) {
+    private func runApp(_ request: LaunchRequest, with installers: [NearbyInstaller], game: LibraryApp? = nil) {
         let bottle = request.space
         running += 1
         Task {
@@ -579,10 +598,14 @@ struct Library: View {
                 }
             }
             do {
-                _ = try await execute(["run", bottle, request.app.path], wine: wine)
+                _ = try await execute(game?.command(in: bottle) ?? ["run", bottle, request.app.path], wine: wine)
                 if Launcher(rawValue: bottle) != nil { await reload() }
                 else if selected == bottle { revision += 1 }
-            } catch { notice = error.localizedDescription }
+            } catch {
+                if let game, let service = game.service {
+                    notice = "Couldn’t start \(game.title) through \(service). Open \(service) in this space, sign in and try launching the game from its library."
+                } else { notice = error.localizedDescription }
+            }
         }
     }
 

@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.5.1-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.5.2-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -106,13 +106,22 @@ and `~/.local/share/vintide/bottles` on Linux.
 ## What shows up in the library?
 
 The Rust scanner looks for executables in both Program Files directories
-and the users folder. It skips symbolic links. You may see helper tools
-alongside your app. Use **Open File** for custom install locations.
+and the users folder. It skips symbolic links. In **Apps & Games**, click
+an icon to open the app. Vintide reads icons from local Windows executables
+and uses the first letter when no icon is available.
+
+The library recognizes installed Steam games in the default Steam library
+and Epic games with local manifests and scanned executables. Click a game
+to start it through its launcher in the same space. You may need to sign in.
+Return to Vintide or click Refresh after installing a game.
+
+To see helpers and installers, choose **••• → Show all executable files**.
+This view runs files directly. Use **Open File** for custom install locations.
 [See the measurements and reproduce the scan](PERFORMANCE.md).
 
 ## Roadmap
 
-- Pin favorite apps and hide helper executables
+- Pin favorite apps
 - Choose a Wine build per bottle
 - Export and restore bottles
 
