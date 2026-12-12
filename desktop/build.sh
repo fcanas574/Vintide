@@ -17,6 +17,6 @@ for size in 16 32 128 256 512; do
     done
 done
 iconutil -c icns target/Vintide.iconset -o "$contents/Resources/Vintide.icns"
-swiftc -parse-as-library -O -target "$(uname -m)-apple-macosx13.0" desktop/Vintide.swift -o "$contents/MacOS/Vintide"
+swiftc -parse-as-library -O -target "$(uname -m)-apple-macosx13.0" desktop/*.swift -o "$contents/MacOS/Vintide"
 codesign --force --sign - target/Vintide.app
 echo "Built target/Vintide.app"

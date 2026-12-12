@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<img alt="Early preview" src="https://img.shields.io/badge/preview-0.1.0-ff936b">
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.2.0-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -13,14 +13,15 @@ Keep an old drawing tool in one bottle and a game in another. Each bottle
 has its own C: drive, registry and Wine settings. Install a program once,
 then find it in the library or launch it from a script.
 
-Vintide uses your own [Wine](https://www.winehq.org/) installation.
+The Mac app can install [Wine Stable](https://github.com/Gcenx/macOS_Wine_builds) for you or use an existing Wine installation.
 Compatibility depends on your Wine build and the program. Bottles share
 your user permissions, so only run software you trust.
 
 ## Mac app
 
-On macOS 13 or later, install Wine, stable [Rust](https://rustup.rs/) and
-the Xcode command line tools. Build from source with:
+On macOS 13 or later, get the [Apple Silicon preview](https://github.com/fcanas574/Vintide/releases)
+or build from source with stable [Rust](https://rustup.rs/) and the Xcode command line tools.
+The preview is ad hoc signed and macOS may block it. Wine Stable requires Rosetta on Apple Silicon.
 
 ```sh
 git clone https://github.com/fcanas574/Vintide.git
@@ -29,10 +30,15 @@ bash desktop/build.sh
 open target/Vintide.app
 ```
 
-1. Open **Wine Runtime → Check Wine**. Use **Choose Wine Executable** if Wine lives outside your PATH.
-2. Click **New Bottle** and give it a name like `Studio`.
-3. Choose **Run File** and pick an EXE or MSI installer. After it exits, filter the library and click **Run**.
-4. Use **Configure** to adjust Wine settings for that bottle.
+1. If Wine is missing, choose **Install Wine** on first launch. Vintide verifies the download before unpacking it under `~/Library/Application Support/Vintide/Runtimes`. Reopen setup from **Wine Runtime → Set Up Wine**.
+2. In **Discover**, choose **Steam** or **Epic Games Launcher**. Review the bottle name and click **Install**. Follow the Microsoft Visual C++ prompts and the launcher installer. Keep the default installation folder.
+3. Open the bottle and click **Run** beside the launcher. To use your own software, choose **New Bottle → Run File** and select an EXE, MSI or LNK.
+
+The [catalog](desktop/Catalog.swift) checks the x86 and x64 runtimes before each install.
+Retrying reuses the named bottle and skips current dependencies. Each download must match its pinned SHA-256.
+If a publisher replaces a file, check for an updated catalog or use your own installer.
+The preview uses Wine's built-in graphics libraries and host fonts. Launcher installation
+does not guarantee login, game compatibility or anti-cheat support.
 
 ## Command line
 

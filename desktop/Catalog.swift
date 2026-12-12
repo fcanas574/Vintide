@@ -1,0 +1,111 @@
+import CryptoKit
+import Foundation
+
+struct Package {
+    let file: String
+    let source: URL
+    let digest: String
+
+    static func vc(_ arch: String, _ hash: String) -> Package {
+        let file = "VC_redist.\(arch).exe"
+        let host = "https://download.visualstudio.microsoft.com/download/pr/3d45ef10-4d79-4d96-ba6f-3b0615ee9602"
+        return Package(file: file, source: URL(string: "\(host)/\(hash.uppercased())/\(file)")!, digest: hash)
+    }
+
+    func verify(_ url: URL) throws {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hash = SHA256()
+        while let bytes = try handle.read(upToCount: 1048576), !bytes.isEmpty {
+            try Task.checkCancellation()
+            hash.update(data: bytes)
+        }
+        guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == digest else {
+            throw SetupError("The publisher's file for \(file) differs from this catalog. Update Vintide or use Run File with your own installer.")
+        }
+    }
+
+    func download(into folder: URL) async throws -> URL {
+        let (temp, response) = try await URLSession.shared.download(from: source)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.scheme == "https" else {
+            throw SetupError("Could not download \(file). Try again later.")
+        }
+        try verify(temp)
+        let url = folder.appending(path: file)
+        try FileManager.default.moveItem(at: temp, to: url)
+        return url
+    }
+}
+
+struct SetupError: LocalizedError {
+    let errorDescription: String?
+    init(_ text: String) { errorDescription = text }
+}
+
+enum Launcher: String, CaseIterable, Identifiable {
+    case steam = "Steam"
+    case epic = "Epic Games Launcher"
+    var id: String { rawValue }
+    var executable: String { self == .steam ? "steam.exe" : "epicgameslauncher.exe" }
+    var package: Package {
+        switch self {
+        case .steam:
+            return Package(file: "SteamSetup.exe",
+                source: URL(string: "https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe")!,
+                digest: "7d3654531c32d941b8cae81c4137fc542172bfa9635f169cb392f245a0a12bcb")
+        case .epic:
+            return Package(file: "Epic.msi",
+                source: URL(string: "https://epicgames-download1.akamaized.net/Builds/UnrealEngineLauncher/Installers/Windows/EpicInstaller-20.3.3.msi?launcherfilename=EpicInstaller-20.3.3.msi")!,
+                digest: "d55d79710edfeaa107a62f2ea007bec1eeeac8b715a43c2ba3858eec7bc60337")
+        }
+    }
+
+    static let dependencies = [
+        ("x86", Package.vc("x86", "0c09f2611660441084ce0df425c51c11e147e6447963c3690f97e0b25c55ed64")),
+        ("x64", Package.vc("x64", "cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b"))
+    ]
+
+    static func runtimeReady(_ output: String) -> Bool {
+        let fields = output.split(whereSeparator: \.isNewline).map { $0.split(whereSeparator: \.isWhitespace) }
+        guard fields.contains(["Installed", "REG_DWORD", "0x1"]),
+              let version = fields.first(where: { $0.count == 3 && $0[0] == "Version" && $0[1] == "REG_SZ" }) else { return false }
+        let parts = version[2].drop(while: { $0 == "v" }).split(separator: ".").compactMap { Int($0) }
+        return parts.count >= 3 && !parts.lexicographicallyPrecedes([14, 44, 35211])
+    }
+
+    func install(run: ([String]) async throws -> String,
+                 fetch: (Package, URL) async throws -> URL = { try await $0.download(into: $1) },
+                 progress: (String) async -> Void) async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let names = try await run(["list"]).split(separator: "\n")
+        if !names.contains(Substring(rawValue)) {
+            await progress("Creating \(rawValue) bottle…")
+            _ = try await run(["create", rawValue])
+        }
+        for (arch, dependency) in Self.dependencies {
+            let key = #"HKLM\Software\Microsoft\VisualStudio\14.0\VC\Runtimes\"# + arch
+            let probe = ["exec", rawValue, "reg", "query", key, arch == "x86" ? "/reg:32" : "/reg:64"]
+            func installed() async -> Bool {
+                guard let output = try? await run(probe) else { return false }
+                return Self.runtimeReady(output)
+            }
+            if await installed() { continue }
+            await progress("Downloading Visual C++ \(arch)…")
+            let file = try await fetch(dependency, folder)
+            await progress("Complete the Visual C++ \(arch) installer…")
+            _ = try await run(["run", rawValue, file.path, "/install", "/norestart"])
+            guard await installed() else { throw SetupError("Visual C++ \(arch) was not detected. Retry setup in the same bottle.") }
+        }
+        await progress("Downloading \(rawValue)…")
+        let installer = try await fetch(package, folder)
+        await progress("Complete the \(rawValue) installer…")
+        _ = try await run(["run", rawValue, installer.path])
+        let paths = try await run(["apps", rawValue])
+        guard paths.split(separator: "\n").contains(where: { $0.lowercased().hasSuffix("/" + executable) }) else {
+            throw SetupError("Setup exited without a detected \(rawValue) executable. Check the bottle or use Run File for a custom location.")
+        }
+    }
+}
