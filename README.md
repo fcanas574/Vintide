@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.5.0-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.5.1-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 

@@ -4,6 +4,7 @@ import Foundation
 struct CatalogTests {
     static func main() async throws {
         try checkSpaceFiles()
+        try await checkMouseRecovery()
         func engines(_ major: Int, _ minor: Int = 0) -> [Engine] {
             Engine.choices(on: .init(majorVersion: major, minorVersion: minor, patchVersion: 0), appleSilicon: true)
         }
@@ -86,6 +87,31 @@ struct CatalogTests {
             }
         }
         print("Catalog checks passed")
+    }
+
+    static func checkMouseRecovery() async throws {
+        let space = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: space, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: space) }
+        do {
+            try await MouseRecovery.prepare(space) { _ in throw SetupError("Unavailable") }
+            preconditionFailure("Failed setup must remain retryable")
+        } catch {}
+        var added = Set<String>()
+        try await MouseRecovery.prepare(space) { args in
+            let key = args[2]
+            precondition(args[0] == "reg" && args[3...4] == ["/v", "GrabPointer"])
+            if args[1] == "query" {
+                if key.contains("steam.exe") { return "GrabPointer REG_SZ Y" }
+                throw SetupError("Missing")
+            }
+            precondition(args[1] == "add" && args.suffix(5) == ["/t", "REG_SZ", "/d", "N", "/f"])
+            added.insert(key)
+            return ""
+        }
+        let expected = ["steamwebhelper.exe", "epicgameslauncher.exe", "epicwebhelper.exe"]
+        precondition(added == Set(expected.map { "HKCU\\Software\\Wine\\AppDefaults\\\($0)\\X11 Driver" }))
+        try await MouseRecovery.prepare(space) { _ in preconditionFailure("Repeated setup") }
     }
 
     static func checkSpaceFiles() throws {

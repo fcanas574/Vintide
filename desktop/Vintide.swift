@@ -2,7 +2,14 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 private func execute(_ args: [String], wine: String) async throws -> String {
-    try await Task.detached {
+    if args.first == "run", args.count >= 3,
+       let space = try? SpaceStorage.checkedSpace(args[1]) {
+        // Older/custom engines may lack reg.exe. Never block a launch on this preference.
+        try? await MouseRecovery.prepare(space) { command in
+            try await execute(["exec", args[1]] + command, wine: wine)
+        }
+    }
+    return try await Task.detached {
         let process = Process()
         guard let cli = Bundle.main.url(forResource: "vintide", withExtension: nil) else {
             throw SetupError("Vintide is missing a required file. Please reinstall the app.")
@@ -46,6 +53,8 @@ private func execute(_ args: [String], wine: String) async throws -> String {
 
 @main
 struct Vintide: App {
+    @NSApplicationDelegateAdaptor(MouseMonitor.self) private var mouseMonitor
+
     var body: some Scene {
         Window("Vintide", id: "library") {
             Library()
