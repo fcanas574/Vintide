@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.4.1-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.5.0-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -43,6 +43,18 @@ open target/build.noindex/Vintide.app
 Setup preserves your existing Wine selection. Vintide uses the engine directly, so features specific to the separate Sikarugir wrapper are unavailable. On macOS 26 and later,
 controls use Liquid Glass. Earlier versions use standard Mac controls.
 
+### Metal graphics for games
+
+If a 64-bit game fails to initialize Direct3D 11 on macOS 15 or later, select
+Sikarugir, open its space and choose **••• → Enable Metal graphics**. Restart
+Steam or your other launcher through Vintide. Choose **Use standard graphics**
+in the same menu to switch back.
+
+Vintide downloads [DXMT 0.81](https://github.com/3Shain/dxmt/releases/tag/v0.81)
+from its publisher, checks the archive and prepares a separate copy of the
+engine for 64-bit Direct3D 10 and 11. Only spaces with Metal enabled use it.
+The CLI on its own still uses the Wine executable you supply.
+
 ### Opening other Windows apps
 
 Use **Open File** inside a space, or choose **Open With → Vintide** in Finder.
@@ -63,7 +75,7 @@ emptying the Trash and refresh the library.
 The [catalog](desktop/Catalog.swift) checks the x86 and x64 runtimes before each install.
 Retrying reuses the named bottle and skips current dependencies. Each download must match its pinned SHA-256.
 If a publisher replaces a file, check for an updated catalog or use your own installer.
-The preview uses Wine's built-in graphics libraries and host fonts. Launcher installation
+The default configuration uses Wine's built-in graphics libraries and host fonts. Launcher installation
 does not guarantee login, game compatibility or anti-cheat support.
 
 ## Command line

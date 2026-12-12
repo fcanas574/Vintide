@@ -60,10 +60,10 @@ enum Engine: String, CaseIterable, Identifiable {
         init(_ message: String) { errorDescription = message }
     }
 
-    static func libraries(in directory: URL) -> String {
+    static func libraries(in directory: URL, wineRoot: URL? = nil) -> String {
         let frameworks = directory.appending(path: "Template-1.0.30.app/Contents/Frameworks")
         return [frameworks.path, frameworks.appending(path: "GStreamer.framework/Libraries").path,
-                directory.appending(path: "wswine.bundle/lib/wine/x86_64-unix").path].joined(separator: ":")
+                (wineRoot ?? directory).appending(path: "wswine.bundle/lib/wine/x86_64-unix").path].joined(separator: ":")
     }
 
     var directory: URL { Self.root.appending(path: version) }

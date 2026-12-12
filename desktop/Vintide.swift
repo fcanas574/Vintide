@@ -13,7 +13,7 @@ private func execute(_ args: [String], wine: String) async throws -> String {
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + (env["PATH"] ?? "/usr/bin:/bin")
         if !wine.isEmpty { env["VINTIDE_WINE"] = wine }
         if wine == Engine.sikarugir.path {
-            env["VINTIDE_ENGINE_LIBS"] = Engine.libraries(in: Engine.sikarugir.directory)
+            try MetalGraphics.configure(&env, args: args)
         }
         process.environment = env
 
@@ -85,6 +85,7 @@ struct Library: View {
     @State private var scanning = false
     @State private var revision = 0
     @State private var engineReady = false
+    @State private var metalTarget: String?
     @State private var initialCheckFinished = false
 
     var body: some View {
@@ -198,6 +199,13 @@ struct Library: View {
                 review = nil
                 runApp(request, with: installers)
             }
+        }
+        .alert("Enable Metal graphics?", isPresented: Binding(get: { metalTarget != nil },
+            set: { if !$0 { metalTarget = nil } }), presenting: metalTarget) { space in
+            Button("Cancel", role: .cancel) {}
+            Button("Enable Metal") { changeGraphics(space, enabled: true) }
+        } message: { space in
+            Text("Use DXMT for 64-bit DirectX 10 and 11 games in \(space). The first setup downloads 34 MB. Quit and reopen the launcher for changes to take effect.")
         }
         .alert("Move space to Trash?", isPresented: Binding(get: { removal != nil },
             set: { if !$0 { removal = nil } }), presenting: removal) { space in
@@ -431,6 +439,18 @@ struct Library: View {
         }
     }
 
+    private func changeGraphics(_ space: String, enabled: Bool) {
+        activity = enabled ? "Preparing Metal graphics…" : "Switching to standard graphics…"
+        Task {
+            defer { activity = nil }
+            do {
+                try await MetalGraphics.set(enabled, for: space)
+                revision += 1
+                notice = "Graphics updated for \(space). Quit and reopen any running games and launchers in this space."
+            } catch { notice = "Couldn’t change graphics. \(error.localizedDescription)" }
+        }
+    }
+
     private func applications(_ bottle: String) -> some View {
         let matches = apps.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
         return VStack(alignment: .leading, spacing: 14) {
@@ -438,6 +458,14 @@ struct Library: View {
                 Text(bottle).font(.largeTitle.bold()).lineLimit(1)
                 Spacer()
                 Menu {
+                    if #available(macOS 15, *), wine == Engine.sikarugir.path {
+                        if MetalGraphics.enabled(bottle) {
+                            Button("Use standard graphics") { changeGraphics(bottle, enabled: false) }
+                        } else {
+                            Button("Enable Metal graphics…") { metalTarget = bottle }
+                        }
+                        Divider()
+                    }
                     deleteButton(bottle)
                 } label: { Image(systemName: "ellipsis.circle") }
                     .menuStyle(.borderlessButton).fixedSize().help("Space options").accessibilityLabel("Space options")
@@ -447,6 +475,10 @@ struct Library: View {
                 }.actionStyle()
                 Button("Open File…") { chooseFile(bottle) }.actionStyle(primary: true)
             }.controlSize(.large)
+            if wine == Engine.sikarugir.path && MetalGraphics.enabled(bottle) {
+                Label("Metal graphics · DirectX 10 and 11", systemImage: "display")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if let item = Launcher(rawValue: bottle), installedLaunchers[item] == nil && !scanning {
                 HStack {
                     Text("Your space is ready. Finish installing \(bottle) or open a file above.")

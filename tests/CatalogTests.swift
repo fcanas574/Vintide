@@ -97,6 +97,12 @@ struct CatalogTests {
         let redist = folder.appending(path: "_CommonRedist/DirectX/Jun2010")
         try fm.createDirectory(at: redist, withIntermediateDirectories: true)
         try Data().write(to: space.appending(path: ".vintide"))
+        let launch = ["run", "Test Space", "game.exe"]
+        precondition(!MetalGraphics.usesMetal(launch, under: root))
+        try Data().write(to: space.appending(path: ".vintide-metal"))
+        precondition(MetalGraphics.usesMetal(launch, under: root))
+        precondition(!MetalGraphics.usesMetal(["apps", "Test Space"], under: root))
+        precondition(!MetalGraphics.usesMetal(["run", "Other", "game.exe"], under: root))
         let checked = try SpaceStorage.checkedSpace("Test Space", under: root)
         precondition(checked.path == space.path)
         try fm.createSymbolicLink(at: root.appending(path: "Link"), withDestinationURL: space)
