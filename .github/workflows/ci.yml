@@ -1,0 +1,29 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - if: runner.os == 'macOS'
+        run: bash desktop/build.sh
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends wine64 wine xvfb xauth
+          export VINTIDE_HOME="$RUNNER_TEMP/bottles"
+          export WINEDEBUG=-all
+          cargo build --locked
+          xvfb-run -a target/debug/vintide create smoke
+          target/debug/vintide list | grep -Fx smoke
+          xvfb-run -a target/debug/vintide exec smoke cmd /c echo vintide-ready | grep vintide-ready
+
