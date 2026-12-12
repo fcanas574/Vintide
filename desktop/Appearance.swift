@@ -24,6 +24,7 @@ extension View {
 struct LauncherTile: View {
     let item: Launcher
     let existing: Bool
+    let installed: Bool
     let install: () -> Void
     let view: () -> Void
 
@@ -36,12 +37,12 @@ struct LauncherTile: View {
             Text(item == .steam ? "Valve" : "Epic Games").font(.callout).opacity(0.85)
             Text(item.rawValue).font(.title2.bold()).minimumScaleFactor(0.78).lineLimit(1)
             HStack {
-                if existing {
+                if installed {
                     Button("View apps", action: view).actionStyle()
                     Button("Reinstall", action: install).actionStyle()
                 } else {
                     Button(action: install) {
-                        Label("Install", systemImage: "arrow.down.circle").padding(.horizontal, 5)
+                        Label(existing ? "Continue setup" : "Install", systemImage: "arrow.down.circle").padding(.horizontal, 5)
                     }.actionStyle()
                 }
             }.controlSize(.large).padding(.top, 5)
@@ -93,5 +94,38 @@ struct TransferProgress: View {
                 }
             }.font(.callout).monospacedDigit()
         }
+    }
+}
+
+struct RecoverySheet: View {
+    let issue: InstallationIssue
+    let hasSpace: Bool
+    let retry: () -> Void
+    let viewSpace: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Image(systemName: "arrow.clockwise.circle").font(.system(size: 36)).foregroundStyle(.teal)
+            Text(issue.title).font(.title2.bold())
+            Text(issue.message).fixedSize(horizontal: false, vertical: true)
+            if let details = issue.details {
+                DisclosureGroup("Technical details", isExpanded: $expanded) {
+                    ScrollView {
+                        Text(details).font(.system(.caption, design: .monospaced))
+                            .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                    }.frame(height: 105).padding(10).background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
+            HStack {
+                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).actionStyle()
+                Spacer()
+                if hasSpace { Button("View space", action: viewSpace).actionStyle() }
+                if issue.canRetry {
+                    Button("Try again", action: retry).actionStyle(primary: true).keyboardShortcut(.defaultAction)
+                }
+            }
+        }.padding(26).frame(width: 450)
     }
 }

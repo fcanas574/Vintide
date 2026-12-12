@@ -42,6 +42,35 @@ struct CatalogTests {
             }
             precondition(downloads == ["VC_redist.x86.exe", "VC_redist.x64.exe", item.package.file, item.package.file])
         }
+        // A nonzero exit and diagnostic text alone cannot tell us whether a new install succeeded.
+        let diagnostic = "0130:err:environ:init_peb starting SteamSetup.exe in experimental wow64 mode"
+        for scenario in ["missing", "new", "reinstall"] {
+            var attempted = false
+            func runSteam(_ args: [String]) async throws -> String {
+                switch args[0] {
+                case "list": return "Steam\n"
+                case "exec": return current
+                case "apps":
+                    return scenario == "reinstall" || (scenario == "new" && attempted)
+                        ? "/Program Files (x86)/Steam/Steam.exe" : "/Program Files/Other.exe"
+                case "run":
+                    attempted = true
+                    throw CommandError(details: diagnostic)
+                default: fatalError("An existing space must be reused")
+                }
+            }
+            do {
+                try await Launcher.steam.install(run: runSteam, fetch: { package, folder in
+                    precondition(package.file == "SteamSetup.exe")
+                    return folder.appending(path: package.file)
+                }, progress: { _ in })
+                precondition(scenario == "new")
+            } catch let issue as InstallationIssue {
+                precondition(scenario != "new" && issue.canRetry && issue.details == diagnostic)
+                precondition(!issue.message.contains("wow64") && !issue.title.contains("wow64"))
+                precondition(issue.title.contains("reinstall") == (scenario == "reinstall"))
+            }
+        }
         do {
             try Launcher.steam.package.verify(URL(filePath: #filePath))
             fatalError("Accepted an invalid download")

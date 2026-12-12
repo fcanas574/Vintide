@@ -21,7 +21,7 @@ struct Package {
             hash.update(data: bytes)
         }
         guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == digest else {
-            throw SetupError("The publisher's file for \(file) differs from this catalog. Update Vintide or use Open File with your own installer.")
+            throw SetupError("The download didn’t match the expected file. Vintide stopped before opening it. Check for a Vintide update or use Open File with an installer you trust.", retryable: false)
         }
     }
 
@@ -40,7 +40,30 @@ struct Package {
 
 struct SetupError: LocalizedError {
     let errorDescription: String?
-    init(_ text: String) { errorDescription = text }
+    let retryable: Bool
+    init(_ text: String, retryable: Bool = true) { errorDescription = text; self.retryable = retryable }
+}
+
+struct CommandError: LocalizedError {
+    let details: String
+    var errorDescription: String? { "The Windows command didn’t finish. Check your engine in the sidebar and try again." }
+}
+
+struct InstallationIssue: Error, Identifiable {
+    let id = UUID()
+    let launcher: Launcher
+    let title: String
+    let message: String
+    let details: String?
+    let canRetry: Bool
+
+    init(_ item: Launcher, _ title: String, _ message: String, error: Error? = nil, canRetry: Bool = true) {
+        launcher = item
+        self.title = title
+        self.message = message
+        self.canRetry = canRetry
+        details = (error as? CommandError)?.details ?? error?.localizedDescription
+    }
 }
 
 enum Launcher: String, CaseIterable, Identifiable {
@@ -74,16 +97,35 @@ enum Launcher: String, CaseIterable, Identifiable {
         return parts.count >= 3 && !parts.lexicographicallyPrecedes([14, 44, 35211])
     }
 
+    func isInstalled(in paths: String) -> Bool {
+        paths.split(separator: "\n").contains { $0.lowercased().hasSuffix("/" + executable) }
+    }
+
     func install(run: ([String]) async throws -> String,
                  fetch: (Package, URL) async throws -> URL = { try await $0.download(into: $1) },
                  progress: (String) async -> Void) async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: folder) }
+        func download(_ package: Package, name: String) async throws -> URL {
+            await progress("Downloading \(name)…")
+            do { return try await fetch(package, folder) }
+            catch let error as SetupError {
+                throw InstallationIssue(self, "Couldn’t download \(name)", error.localizedDescription,
+                                        canRetry: error.retryable)
+            } catch {
+                throw InstallationIssue(self, "Couldn’t download \(name)",
+                    "Check your connection and try again. Your space is saved.", error: error)
+            }
+        }
         let names = try await run(["list"]).split(separator: "\n")
         if !names.contains(Substring(rawValue)) {
             await progress("Creating \(rawValue) space…")
-            _ = try await run(["create", rawValue])
+            do { _ = try await run(["create", rawValue]) }
+            catch {
+                throw InstallationIssue(self, "Couldn’t create the \(rawValue) space",
+                    "Check your engine in the sidebar and make sure there’s room on your Mac.", error: error)
+            }
         }
         for (arch, dependency) in Self.dependencies {
             let key = #"HKLM\Software\Microsoft\VisualStudio\14.0\VC\Runtimes\"# + arch
@@ -93,19 +135,32 @@ enum Launcher: String, CaseIterable, Identifiable {
                 return Self.runtimeReady(output)
             }
             if await installed() { continue }
-            await progress("Downloading Visual C++ \(arch)…")
-            let file = try await fetch(dependency, folder)
-            await progress("Complete the Visual C++ \(arch) installer…")
-            _ = try await run(["run", rawValue, file.path, "/install", "/norestart"])
-            guard await installed() else { throw SetupError("Visual C++ \(arch) was not detected. Retry setup in the same space.") }
+            let label = arch == "x86" ? "Visual C++ (32-bit)" : "Visual C++ (64-bit)"
+            let file = try await download(dependency, name: label)
+            await progress("Follow the \(label) setup window…")
+            var failure: Error?
+            do { _ = try await run(["run", rawValue, file.path, "/install", "/norestart"]) }
+            catch { failure = error }
+            guard await installed() else {
+                throw InstallationIssue(self, "\(label) is still needed",
+                    "Try again and finish the Microsoft installer before continuing to \(rawValue).", error: failure)
+            }
         }
-        await progress("Downloading \(rawValue)…")
-        let installer = try await fetch(package, folder)
-        await progress("Complete the \(rawValue) installer…")
-        _ = try await run(["run", rawValue, installer.path])
-        let paths = try await run(["apps", rawValue])
-        guard paths.split(separator: "\n").contains(where: { $0.lowercased().hasSuffix("/" + executable) }) else {
-            throw SetupError("Setup exited without a detected \(rawValue) executable. Check your space or use Open File for a custom location.")
+        let installer = try await download(package, name: rawValue)
+        await progress("Follow the \(rawValue) setup window…")
+        let previouslyInstalled = isInstalled(in: try await run(["apps", rawValue]))
+        var failure: Error?
+        do { _ = try await run(["run", rawValue, installer.path]) }
+        catch { failure = error }
+        await progress("Looking for \(rawValue)…")
+        let found = isInstalled(in: try await run(["apps", rawValue]))
+        if previouslyInstalled && failure != nil && found {
+            throw InstallationIssue(self, "Couldn’t confirm the reinstall",
+                "Your existing copy of \(rawValue) is still in this space. You can open it or try setup again.", error: failure)
+        }
+        guard found else {
+            throw InstallationIssue(self, "\(rawValue) setup didn’t finish",
+                "Your space is ready, but Vintide couldn’t find \(rawValue). Try again using the default folder. If you installed it elsewhere, choose View space, then Open File.", error: failure)
         }
     }
 }

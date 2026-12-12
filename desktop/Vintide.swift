@@ -1,15 +1,11 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private struct CommandError: LocalizedError {
-    let errorDescription: String?
-}
-
 private func execute(_ args: [String], wine: String) async throws -> String {
     try await Task.detached {
         let process = Process()
         guard let cli = Bundle.main.url(forResource: "vintide", withExtension: nil) else {
-            throw CommandError(errorDescription: "Vintide is missing its command line tool. Rebuild the app.")
+            throw SetupError("Vintide is missing a required file. Please reinstall the app.")
         }
         process.executableURL = cli
         process.arguments = args
@@ -42,8 +38,7 @@ private func execute(_ args: [String], wine: String) async throws -> String {
         let output = String(decoding: try reader.readToEnd() ?? Data(), as: UTF8.self)
             .trimmingCharacters(in: .newlines)
         guard process.terminationStatus == 0 else {
-            throw CommandError(errorDescription: output.isEmpty
-                ? "The command exited with status \(process.terminationStatus)." : String(output.suffix(1800)))
+            throw CommandError(details: "Exit status \(process.terminationStatus)\n\(output.suffix(1800))")
         }
         return output
     }.value
@@ -71,6 +66,8 @@ struct Library: View {
     @State private var setupMessage = ""
     @State private var download: URLSessionTask?
     @State private var setupTask: Task<Void, Never>?
+    @State private var issue: InstallationIssue?
+    @State private var installedLaunchers = Set<Launcher>()
     @State private var pending: Launcher?
     @State private var search = ""
     @State private var apps: [String] = []
@@ -147,6 +144,11 @@ struct Library: View {
             catch { showSetup() }
         }
         .sheet(isPresented: $setup) { onboarding.interactiveDismissDisabled(activity != nil) }
+        .sheet(item: $issue) { problem in
+            RecoverySheet(issue: problem, hasSpace: bottles.contains(problem.launcher.rawValue),
+                          retry: { issue = nil; install(problem.launcher) },
+                          viewSpace: { issue = nil; selected = problem.launcher.rawValue })
+        }
         .alert("Install launcher", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { item in
             Button("Install") { install(item) }
             Button("Cancel", role: .cancel) {}
@@ -284,7 +286,7 @@ struct Library: View {
                 if results.isEmpty { Text("No launchers match this search.").foregroundStyle(.secondary) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 225), spacing: 16)], spacing: 16) {
                     ForEach(results) { item in
-                        LauncherTile(item: item, existing: bottles.contains(item.rawValue),
+                        LauncherTile(item: item, existing: bottles.contains(item.rawValue), installed: installedLaunchers.contains(item),
                                      install: { pending = item }, view: { selected = item.rawValue })
                     }
                 }
@@ -317,8 +319,9 @@ struct Library: View {
                                        progress: { message in await MainActor.run { activity = message } })
                 await reload(prefer: item.rawValue)
             } catch {
-                notice = (activity ?? item.rawValue) + "\n" + error.localizedDescription
                 await reload()
+                issue = error as? InstallationIssue ?? InstallationIssue(item, "Couldn’t check \(item.rawValue)",
+                    "Check the space in your library before trying again.", error: error)
             }
         }
     }
@@ -341,6 +344,14 @@ struct Library: View {
                 }.actionStyle()
                 Button("Open File…") { chooseFile(bottle) }.actionStyle(primary: true)
             }.controlSize(.large)
+            if let item = Launcher(rawValue: bottle), !installedLaunchers.contains(item) && !scanning {
+                HStack {
+                    Text("Your space is ready. Finish installing \(bottle) or open a file above.")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Continue setup") { install(item) }.actionStyle(primary: true)
+                }.padding(14).background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
+            }
             HStack {
                 TextField("Filter applications", text: $query).textFieldStyle(.roundedBorder)
                 Button { Task { await reload() } } label: {
@@ -395,7 +406,8 @@ struct Library: View {
             defer { running -= 1 }
             do {
                 _ = try await execute(["run", bottle, file.path], wine: wine)
-                if selected == bottle { revision += 1 }
+                if Launcher(rawValue: bottle) != nil { await reload() }
+                else if selected == bottle { revision += 1 }
             } catch { notice = error.localizedDescription }
         }
     }
@@ -403,6 +415,13 @@ struct Library: View {
     private func reload(prefer: String? = nil) async {
         do {
             bottles = try await execute(["list"], wine: wine).split(separator: "\n").map(String.init)
+            var detected = Set<Launcher>()
+            for item in Launcher.allCases where bottles.contains(item.rawValue) {
+                if let paths = try? await execute(["apps", item.rawValue], wine: wine), item.isInstalled(in: paths) {
+                    detected.insert(item)
+                }
+            }
+            installedLaunchers = detected
             selected = prefer ?? selected.flatMap { ($0 == catalogID || bottles.contains($0)) ? $0 : nil } ?? catalogID
             revision += 1
         } catch { notice = error.localizedDescription }
@@ -414,8 +433,8 @@ struct Library: View {
         Task {
             defer { activity = nil }
             do {
-                let output = try await execute(args, wine: wine)
-                if args.first == "doctor" { notice = output }
+                _ = try await execute(args, wine: wine)
+                if args.first == "doctor" { notice = "Your engine is ready." }
                 else { await reload(prefer: args.first == "create" ? args.last : nil) }
             } catch { notice = error.localizedDescription }
         }
