@@ -2,7 +2,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 cargo build --release --locked
-contents=target/Vintide.app/Contents
+bundle="${VINTIDE_APP_OUTPUT:-target/Vintide.app}"
+contents="$bundle/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 cp desktop/Info.plist "$contents/"
 cp target/release/vintide assets/logo.svg "$contents/Resources/"
@@ -18,5 +19,5 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns target/Vintide.iconset -o "$contents/Resources/Vintide.icns"
 swiftc -parse-as-library -O -target "$(uname -m)-apple-macosx13.0" desktop/*.swift -o "$contents/MacOS/Vintide"
-codesign --force --sign - target/Vintide.app
-echo "Built target/Vintide.app"
+codesign --force --sign - "$bundle"
+echo "Built $bundle"

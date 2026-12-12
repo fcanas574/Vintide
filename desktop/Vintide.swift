@@ -69,6 +69,7 @@ struct Library: View {
     @State private var engine = Engine.available.first ?? .stable
     @State private var setup = false
     @State private var setupMessage = ""
+    @State private var download: URLSessionTask?
     @State private var setupTask: Task<Void, Never>?
     @State private var pending: Launcher?
     @State private var search = ""
@@ -120,7 +121,7 @@ struct Library: View {
             } else { catalog }
         }
         .safeAreaInset(edge: .bottom) {
-            if activity != nil || running > 0 {
+            if !setup && (activity != nil || running > 0) {
                 HStack {
                     ProgressView().controlSize(.small)
                     Text(activity ?? "Running Windows apps (\(running))").lineLimit(1)
@@ -225,7 +226,11 @@ struct Library: View {
             }
             if !setupMessage.isEmpty { Text(setupMessage).foregroundStyle(.red).textSelection(.enabled) }
             if let activity {
-                ProgressView(activity)
+                if let download {
+                    TransferProgress(title: activity, task: download)
+                } else {
+                    ProgressView(activity).progressViewStyle(.linear)
+                }
                 Button("Cancel") { setupTask?.cancel() }.actionStyle()
             } else {
                 if !Engine.available.isEmpty {
@@ -247,11 +252,19 @@ struct Library: View {
         setupMessage = ""
         activity = candidate == nil && !engine.installed ? "Downloading and checking \(engine.rawValue)…" : "Checking Wine…"
         setupTask = Task {
-            defer { activity = nil; setupTask = nil }
+            defer { activity = nil; setupTask = nil; download = nil }
             do {
                 let path: String
                 if let candidate { path = candidate }
-                else { path = try await engine.install() }
+                else {
+                    path = try await engine.install { label, task in
+                        DispatchQueue.main.async {
+                            guard setupTask != nil else { return }
+                            activity = label
+                            download = task
+                        }
+                    }
+                }
                 _ = try await execute(["doctor"], wine: path)
                 try Task.checkCancellation()
                 wine = path

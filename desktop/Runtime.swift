@@ -1,6 +1,18 @@
 import CryptoKit
 import Foundation
 
+final class DownloadObserver: NSObject, URLSessionTaskDelegate {
+    private let started: @Sendable (URLSessionTask) -> Void
+
+    init(_ started: @escaping @Sendable (URLSessionTask) -> Void) {
+        self.started = started
+    }
+
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        started(task)
+    }
+}
+
 enum Engine: String, CaseIterable, Identifiable {
     case sikarugir = "Sikarugir"
     case stable = "Wine Stable"
@@ -56,7 +68,9 @@ enum Engine: String, CaseIterable, Identifiable {
 
     var directory: URL { Self.root.appending(path: version) }
 
-    func install() async throws -> String {
+    typealias Report = @Sendable (String, URLSessionTask?) -> Void
+
+    func install(report: @escaping Report) async throws -> String {
         let files = FileManager.default
         guard Self.available.contains(self) else { throw Failure("This engine needs a different macOS version.") }
         if installed {
@@ -67,26 +81,34 @@ enum Engine: String, CaseIterable, Identifiable {
         let stage = Self.root.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try files.createDirectory(at: stage, withIntermediateDirectories: true)
         defer { try? files.removeItem(at: stage) }
-        try await unpack(archive, digest: checksum, into: stage)
+        try await unpack(archive, digest: checksum, into: stage, report: report)
         if self == .sikarugir {
             let template = URL(string: "https://github.com/Sikarugir-App/Template/releases/download/v1.0/Template-1.0.30.tar.xz")!
             try await unpack(template, digest: "addfb59e7eebf19a8a5cd119f968c73c6ab81ef0b3f6b47d4ebc74383e920eca",
-                             into: stage, member: "Template-1.0.30.app/Contents/Frameworks")
+                             into: stage, report: report, member: "Template-1.0.30.app/Contents/Frameworks")
         }
         try Task.checkCancellation()
+        report("Starting \(rawValue)…", nil)
         try checkWine(in: stage)
         try files.moveItem(at: stage, to: directory)
         return path
     }
 
-    private func unpack(_ archive: URL, digest: String, into stage: URL, member: String? = nil) async throws {
+    private func unpack(_ archive: URL, digest: String, into stage: URL, report: @escaping Report, member: String? = nil) async throws {
         let files = FileManager.default
-        let (file, response) = try await URLSession.shared.download(from: archive)
+        let part = member != nil ? "support files (2 of 2)" : (self == .sikarugir ? "Sikarugir (1 of 2)" : rawValue)
+        let label = "Downloading \(part)"
+        report(label, nil)
+        let delegate = DownloadObserver { task in report(label, task) }
+        let (file, response) = try await URLSession.shared.download(from: archive, delegate: delegate)
         defer { try? files.removeItem(at: file) }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw Failure("\(rawValue) is unavailable. Try again or choose another engine.")
         }
+        report("Verifying \(part)…", nil)
         try verify(file, digest: digest)
+        try Task.checkCancellation()
+        report("Unpacking \(part)…", nil)
 
         let tar = Process()
         tar.executableURL = URL(filePath: "/usr/bin/tar")
