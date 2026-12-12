@@ -9,6 +9,7 @@ struct CatalogTests {
         precondition(InstallerWindow(file: URL(filePath: "SteamSetup.exe")) == nil)
         try checkSpaceFiles()
         try checkLibrary()
+        try checkCompatibility()
         try await checkMouseRecovery()
         func engines(_ major: Int, _ minor: Int = 0) -> [Engine] {
             Engine.choices(on: .init(majorVersion: major, minorVersion: minor, patchVersion: 0), appleSilicon: true)
@@ -124,6 +125,28 @@ struct CatalogTests {
         let expected = ["steamwebhelper.exe", "epicgameslauncher.exe", "epicwebhelper.exe"]
         precondition(added == Set(expected.map { "HKCU\\Software\\Wine\\AppDefaults\\\($0)\\X11 Driver" }))
         try await MouseRecovery.prepare(space) { _ in preconditionFailure("Repeated setup") }
+    }
+
+    static func checkCompatibility() throws {
+        let decoder = JSONDecoder()
+        let search = Data(#"{"ref":"igdb-1","name":"Draw + Play","coverImage":"https://bad.test/a.jpg"}"#.utf8)
+        let match = try decoder.decode(Compatibility.Game.self, from: search)
+        precondition(match.id == "igdb-1" && match.cover == nil && match.rating == nil)
+        let url = Compatibility.url("https://macgamingdb.app", ["query": "A+B & 2"])
+        precondition(url.absoluteString.hasSuffix("query=A%2BB%20%26%202"))
+        let response = Data("""
+        {"game":{"id":"100","name":"Test","slug":"test"},
+        "reviews":[
+          {"id":"a","chipset":"M4","chipsetVariant":"BASE","performance":"GOOD","playMethod":"OTHER","translationLayer":"DXMT","fps":49.5},
+          {"id":"b","chipset":"M4","chipsetVariant":"MAX","performance":"EXCELLENT","playMethod":"NATIVE","translationLayer":"NONE","fps":null}
+        ]}
+        """.utf8)
+        let result = try decoder.decode(Compatibility.Details.self, from: response)
+        precondition(result.game.page.absoluteString == "https://macgamingdb.app/games/test")
+        precondition(result.filtered(chip: "M4", method: "", layer: "DXMT").first?.fps == 49.5)
+        precondition(result.filtered(chip: "M4 Max", method: "Native", layer: "").count == 1)
+        precondition(result.filtered(chip: "M4 Max", method: "", layer: "DXMT").isEmpty)
+        precondition(result.reviews.last?.layer == nil && result.reviews.last?.fps == nil)
     }
 
     static func checkLibrary() throws {

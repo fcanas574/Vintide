@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.5.3-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.5.4-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -42,6 +42,21 @@ open target/build.noindex/Vintide.app
 
 Setup preserves your existing Wine selection. Vintide uses the engine directly, so features specific to the separate Sikarugir wrapper are unavailable. On macOS 26 and later,
 controls use Liquid Glass. Earlier versions use standard Mac controls.
+
+### Check game compatibility
+
+Open **Compatibility** or right-click a game and choose **Check compatibility**.
+Browse [MacGamingDB](https://macgamingdb.app/) community ratings and select
+a title to compare individual reports by chip, play method and graphics layer.
+Choose **DXMT** to find reports that use the same graphics layer as Vintide’s
+Metal option. Different software versions and settings can affect performance.
+A missing report means the game is untested in this database.
+
+The tab uses [MacGamingDB’s public API](https://github.com/neo773/macgamingdb/blob/master/openapi.json).
+It sends search text as you type and requests the selected game by ID.
+Cover art loads from Steam or IGDB. Vintide does not upload your library.
+Optional links open Sikarugir discussions on GitHub and a Wine AppDB search
+through DuckDuckGo in your browser.
 
 ### Metal graphics for games
 

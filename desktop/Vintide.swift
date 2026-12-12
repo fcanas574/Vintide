@@ -68,6 +68,8 @@ struct Vintide: App {
 struct Library: View {
     @AppStorage("winePath") private var wine = ""
     @State private var bottles: [String] = []
+    private let compatibilityID = "@compatibility"
+    @State private var compatibilitySearch = ""
     private let catalogID = "@catalog"
     @State private var selected: String? = "@catalog"
     @State private var engine = Engine.available.first ?? .stable
@@ -104,6 +106,7 @@ struct Library: View {
         NavigationSplitView {
             List(selection: $selected) {
                 Label("Discover", systemImage: "square.grid.2x2").tag(catalogID)
+                Label("Compatibility", systemImage: "chart.bar.xaxis").tag(compatibilityID)
                 Section("My spaces") {
                     ForEach(bottles, id: \.self) { bottle in
                         Label(bottle, systemImage: "shippingbox").tag(bottle)
@@ -135,7 +138,9 @@ struct Library: View {
             }
             .navigationSplitViewColumnWidth(min: 165, ideal: 205)
         } detail: {
-            if let selected, selected != catalogID {
+            if selected == compatibilityID {
+                CompatibilityView(search: $compatibilitySearch)
+            } else if let selected, selected != catalogID {
                 applications(selected)
             } else { catalog }
         }
@@ -262,13 +267,13 @@ struct Library: View {
             showAllFiles = false
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            if selected != catalogID && !scanning { revision += 1 }
+            if selected != catalogID && selected != compatibilityID && !scanning { revision += 1 }
         }
         .task(id: "\(revision):\(selected ?? catalogID)") {
             apps = []
             executables = []
             scanning = false
-            guard let selected, selected != catalogID else { return }
+            guard let selected, selected != catalogID, selected != compatibilityID else { return }
             scanning = true
             do {
                 let result = try await execute(["apps", selected], wine: wine)
@@ -570,7 +575,10 @@ struct Library: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 138, maximum: 178), spacing: 12)], spacing: 8) {
                         ForEach(matches) { app in
-                            AppTile(app: app) {
+                            AppTile(app: app, checkCompatibility: {
+                                compatibilitySearch = app.title
+                                selected = compatibilityID
+                            }) {
                                 if app.launcher != nil {
                                     guard engineReady else { showSetup(); return }
                                     runApp(LaunchRequest(space: bottle, app: app.file, installers: []),
@@ -659,7 +667,7 @@ struct Library: View {
                 }
             }
             installedLaunchers = detected
-            selected = prefer ?? selected.flatMap { ($0 == catalogID || bottles.contains($0)) ? $0 : nil } ?? catalogID
+            selected = prefer ?? selected.flatMap { ($0 == catalogID || $0 == compatibilityID || bottles.contains($0)) ? $0 : nil } ?? catalogID
             revision += 1
         } catch { notice = error.localizedDescription }
     }

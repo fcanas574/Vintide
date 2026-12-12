@@ -27,6 +27,7 @@ private actor AppIcons {
 
 struct AppTile: View {
     let app: LibraryApp
+    let checkCompatibility: () -> Void
     let launch: () -> Void
     @State private var icon: NSImage?
     @State private var hovering = false
@@ -63,6 +64,7 @@ struct AppTile: View {
         .help(app.service.map { "Play \(app.title) through \($0)" } ?? "Open \(app.title)")
         .contextMenu {
             Button(app.launcher == nil ? "Open" : "Play", action: launch)
+            Button("Check compatibility…", action: checkCompatibility)
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([app.icon ?? app.file]) }
         }
         .task(id: app.icon) {
