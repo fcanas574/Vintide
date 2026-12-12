@@ -3,6 +3,10 @@ import Foundation
 @main
 struct CatalogTests {
     static func main() async throws {
+        precondition(InstallerWindow(file: URL(filePath: "VC_redist.x86.exe"))?.title == "Visual C++ (32-bit)")
+        precondition(InstallerWindow(file: URL(filePath: "VC_redist.x64.exe"))?.title == "Visual C++ (64-bit)")
+        precondition(InstallerWindow(file: URL(filePath: "Epic.msi"))?.title == "Epic Games Launcher")
+        precondition(InstallerWindow(file: URL(filePath: "SteamSetup.exe")) == nil)
         try checkSpaceFiles()
         try checkLibrary()
         try await checkMouseRecovery()
@@ -23,6 +27,9 @@ struct CatalogTests {
             var completed = Set<String>()
             var downloads = [String]()
             var created = false
+            var messages = [String]()
+            var prepared = 0
+            var installedLauncher = false
             func run(_ args: [String]) async throws -> String {
                 switch args[0] {
                 case "list": return created ? item.rawValue : ""
@@ -30,9 +37,10 @@ struct CatalogTests {
                 case "exec": return completed.contains(args.last!) ? current : old
                 case "run":
                     precondition(created && args[1] == item.rawValue)
+                    if args[2].hasSuffix(item.package.file) { installedLauncher = true }
                     if args[2].contains("x86") { completed.insert("/reg:32") }
                     if args[2].contains("x64") { completed.insert("/reg:64") }
-                case "apps": return "/Program Files/App/" + item.executable.uppercased()
+                case "apps": return installedLauncher ? "/Program Files/App/" + item.executable.uppercased() : ""
                 default: fatalError()
                 }
                 return ""
@@ -41,8 +49,11 @@ struct CatalogTests {
                 try await item.install(run: run, fetch: { package, folder in
                     downloads.append(package.file)
                     return folder.appending(path: package.file)
-                }, progress: { _ in })
+                }, prepareMetal: { precondition(!installedLauncher); prepared += 1 }, progress: { messages.append($0) })
             }
+            precondition(prepared == (item == .epic ? 1 : 0))
+            precondition(messages.filter { $0.hasPrefix("Opening Visual C++") }.count == 2)
+            precondition(!messages.contains { $0.hasPrefix("Follow") })
             precondition(downloads == ["VC_redist.x86.exe", "VC_redist.x64.exe", item.package.file, item.package.file])
         }
         let paths = "/Apps/Backup/steam.exe\n/Program Files (x86)/Steam/Steam.exe\n"
@@ -128,7 +139,9 @@ struct CatalogTests {
         let game = try put("Program Files/Steam/steamapps/common/Test Game/Test Game.exe")
         let helper = try put("Program Files/Steam/bin/helper.exe")
         let standalone = try put("Program Files/Studio/Draw.exe")
-        let epic = try put("Program Files/Epic Games/Launcher/Win64/EpicGamesLauncher.exe")
+        let epic = try put("Program Files/Epic Games/Launcher/Portal/Binaries/Win64/EpicGamesLauncher.exe")
+        let engine = try put("Program Files/Epic Games/Launcher/Engine/Binaries/Win64/EpicGamesLauncher.exe")
+        let service = try put("Program Files/Epic Games/Epic Online Services/EpicOnlineServicesUIHelper.exe")
         let other = try put("Program Files/Epic Games/Town/Town.exe")
         let manifests = "ProgramData/Epic/EpicGamesLauncher/Data/Manifests/"
         _ = try put(manifests + "town.item", #"{"DisplayName":"Town","InstallLocation":"C:\\Program Files\\Epic Games\\Town","LaunchExecutable":"Town.exe"}"#)
@@ -142,10 +155,11 @@ struct CatalogTests {
         _ = try put(folder + "appmanifest_42.acf", metadata)
         _ = try put(folder + "appmanifest_45.acf", metadata.replacingOccurrences(of: "42", with: "45").replacingOccurrences(of: "\"4\"", with: "\"2\""))
         _ = try put(folder + "appmanifest_46.acf", metadata.replacingOccurrences(of: "42", with: "-bad"))
-        let paths = [steam, game, helper, standalone, epic, other].map(\.path).joined(separator: "\n")
+        let paths = [steam, game, helper, standalone, engine, service, epic, other].map(\.path).joined(separator: "\n")
         let apps = AppLibrary.installed(paths, drive: drive)
         precondition(apps.map(\.title) == ["Draw", "Epic Games Launcher", "Steam", "Test Game", "Town"])
         precondition(apps[0].command(in: "A") == ["run", "A", standalone.path])
+        precondition(apps[1].file == epic)
         precondition(apps[3].icon == game)
         precondition(apps[3].command(in: "A") == ["run", "A", steam.path, "-applaunch", "42"])
         precondition(apps[4].command(in: "B") == ["exec", "B", "start",

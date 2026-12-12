@@ -99,6 +99,10 @@ enum Launcher: String, CaseIterable, Identifiable {
 
     func location(in paths: String) -> URL? {
         let matches = paths.split(separator: "\n").filter { $0.lowercased().hasSuffix("/" + executable) }
+        // Epic's first update also installs a same-named Engine binary.
+        if self == .epic, let portal = matches.first(where: {
+            $0.lowercased().hasSuffix("/portal/binaries/win64/epicgameslauncher.exe")
+        }) { return URL(filePath: String(portal)) }
         let preferred = self == .steam ? "/steam/steam.exe" : "/win64/epicgameslauncher.exe"
         let path = matches.first { $0.lowercased().hasSuffix(preferred) } ?? matches.first
         return path.map { URL(filePath: String($0)) }
@@ -106,6 +110,7 @@ enum Launcher: String, CaseIterable, Identifiable {
 
     func install(run: ([String]) async throws -> String,
                  fetch: (Package, URL) async throws -> URL = { try await $0.download(into: $1) },
+                 prepareMetal: (() async throws -> Void)? = nil,
                  progress: (String) async -> Void) async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
@@ -140,18 +145,27 @@ enum Launcher: String, CaseIterable, Identifiable {
             if await installed() { continue }
             let label = arch == "x86" ? "Visual C++ (32-bit)" : "Visual C++ (64-bit)"
             let file = try await download(dependency, name: label)
-            await progress("Follow the \(label) setup window…")
+            await progress("Opening \(label) setup. This can take a minute…")
             var failure: Error?
             do { _ = try await run(["run", rawValue, file.path, "/install", "/norestart"]) }
             catch { failure = error }
+            await progress("Checking \(label)…")
             guard await installed() else {
                 throw InstallationIssue(self, "\(label) is still needed",
                     "Try again and finish the Microsoft installer before continuing to \(rawValue).", error: failure)
             }
         }
         let installer = try await download(package, name: rawValue)
-        await progress(self == .steam ? "Installing Steam in your space…" : "Follow the \(rawValue) setup window…")
         let previouslyInstalled = location(in: try await run(["apps", rawValue])) != nil
+        if self == .epic, !previouslyInstalled, let prepareMetal {
+            await progress("Preparing Metal graphics for Epic…")
+            do { try await prepareMetal() }
+            catch {
+                throw InstallationIssue(self, "Couldn’t prepare graphics for Epic",
+                    "Check your connection and try again. Your space and Microsoft setup are saved.", error: error)
+            }
+        }
+        await progress(self == .steam ? "Installing Steam in your space…" : "Opening \(rawValue) setup…")
         var failure: Error?
         let command = ["run", rawValue, installer.path] + (self == .steam ? ["/S"] : [])
         do { _ = try await run(command) }

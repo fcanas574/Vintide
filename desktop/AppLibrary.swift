@@ -26,7 +26,8 @@ enum AppLibrary {
         return ["unins", "setup.", "update.", "unitycrashhandler", "crashreport", "vc_redist", "vcredist",
                 "dxsetup.", "ue4prereq", "ueprereq"].contains(where: name.hasPrefix) ||
             ["/_commonredist/", "/common files/", "/windows nt/accessories/", "/windows media player/",
-             "/internet explorer/", "/appdata/local/temp/", "/epic games/launcher/"].contains(where: path.contains)
+             "/internet explorer/", "/appdata/local/temp/", "/epic games/launcher/",
+             "/epic games/epic online services/"].contains(where: path.contains)
     }
 
     static func installed(_ paths: String, drive: URL) -> [LibraryApp] {

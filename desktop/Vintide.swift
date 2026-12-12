@@ -92,6 +92,7 @@ struct Library: View {
     @State private var name = ""
     @State private var notice: String?
     @State private var activity: String?
+    @State private var installerWindow: NSRunningApplication?
     @State private var running = 0
     @State private var scanning = false
     @State private var revision = 0
@@ -142,8 +143,14 @@ struct Library: View {
             if !setup && (activity != nil || running > 0) {
                 HStack {
                     ProgressView().controlSize(.small)
-                    Text(activity ?? "Running Windows apps (\(running))").lineLimit(1)
+                    Text(activity ?? "Running Windows apps (\(running))").lineLimit(2)
                     Spacer()
+                    if let installerWindow, !installerWindow.isTerminated {
+                        Button("Show installer") {
+                            installerWindow.unhide()
+                            installerWindow.activate(options: [.activateAllWindows])
+                        }.actionStyle()
+                    }
                 }.padding(.horizontal, 16).padding(.vertical, 10).floatingBar().padding(12)
             }
         }
@@ -246,7 +253,9 @@ struct Library: View {
             let instructions = item == .steam
                 ? "After any Microsoft setup prompts, Steam installs automatically in its default folder."
                 : "Follow the installer prompts and keep the default folder."
-            Text("\(action) space for \(item.rawValue). \(instructions)")
+            let graphics = useEpicMetal(item) && installedLaunchers[item] == nil
+                ? " Vintide will set up Metal graphics for Epic." : ""
+            Text("\(action) space for \(item.rawValue). \(instructions)\(graphics)")
         }
         .onChange(of: selected) { _ in
             query = ""
@@ -410,6 +419,35 @@ struct Library: View {
         }.disabled(activity != nil)
     }
 
+    @MainActor private func runSetup(_ args: [String]) async throws -> String {
+        guard args.first == "run", args.count >= 3,
+              let setup = InstallerWindow(file: URL(filePath: args[2])) else {
+            return try await execute(args, wine: wine)
+        }
+        let opening = activity
+        let existing = Set(NSWorkspace.shared.runningApplications.map(\.processIdentifier))
+        let monitor = Task { @MainActor in
+            while !Task.isCancelled {
+                let window = setup.find(excluding: existing)
+                if window != installerWindow {
+                    installerWindow = window
+                    activity = window == nil ? opening : "Follow the \(setup.title) setup window."
+                }
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            }
+        }
+        defer {
+            monitor.cancel()
+            installerWindow = nil
+        }
+        return try await execute(args, wine: wine)
+    }
+
+    private func useEpicMetal(_ item: Launcher) -> Bool {
+        guard #available(macOS 15, *), item == .epic, wine == Engine.sikarugir.path else { return false }
+        return !MetalGraphics.enabled(item.rawValue)
+    }
+
     private func install(_ item: Launcher) {
         guard engineReady else { showSetup(); return }
         activity = "Checking Wine…"
@@ -418,7 +456,9 @@ struct Library: View {
             do { _ = try await execute(["doctor"], wine: wine); engineReady = true }
             catch { engineReady = false; showSetup(); return }
             do {
-                try await item.install(run: { try await execute($0, wine: wine) },
+                let prepare: (() async throws -> Void)? = useEpicMetal(item)
+                    ? { try await MetalGraphics.set(true, for: item.rawValue) } : nil
+                try await item.install(run: { try await runSetup($0) }, prepareMetal: prepare,
                                        progress: { message in await MainActor.run { activity = message } })
                 await reload(prefer: item.rawValue)
                 if item == .steam { installedSteam = installedLaunchers[item] }
