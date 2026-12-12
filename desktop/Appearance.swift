@@ -129,3 +129,41 @@ struct RecoverySheet: View {
         }.padding(26).frame(width: 450)
     }
 }
+
+struct DependencySheet: View {
+    let request: LaunchRequest
+    let proceed: ([NearbyInstaller]) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var selection = Set<URL>()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label("Extra installers found", systemImage: "shippingbox").font(.title2.bold())
+            Text("These files came from the folder containing \(request.app.lastPathComponent). Select only installers you trust. They’ll run in \(request.space) before the app opens.")
+                .fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(request.installers) { item in
+                        Toggle(isOn: Binding(get: { selection.contains(item.id) }, set: { enabled in
+                            if enabled { selection.insert(item.id) } else { selection.remove(item.id) }
+                        })) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(item.title).font(.headline)
+                                Text(item.relativePath).font(.caption).foregroundStyle(.secondary)
+                                    .textSelection(.enabled).help(item.file.path)
+                            }
+                        }.toggleStyle(.checkbox)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+            }.frame(height: min(204, CGFloat(request.installers.count * 56 + 24)))
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+            HStack {
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).actionStyle()
+                Spacer()
+                Button("Open without installing") { proceed([]) }.actionStyle()
+                Button("Install and open") { proceed(request.installers.filter { selection.contains($0.id) }) }
+                    .actionStyle(primary: true).disabled(selection.isEmpty)
+            }
+        }.padding(24).frame(width: 530)
+    }
+}

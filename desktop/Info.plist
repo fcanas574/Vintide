@@ -2,6 +2,25 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Windows application</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>com.microsoft.windows-executable</string>
+                <string>com.microsoft.windows-installer</string>
+                <string>com.microsoft.windows-shortcut</string>
+            </array>
+            <key>CFBundleTypeExtensions</key>
+            <array><string>exe</string><string>msi</string><string>lnk</string></array>
+        </dict>
+    </array>
     <key>CFBundleIconFile</key>
     <string>Vintide.icns</string>
     <key>CFBundleIdentifier</key>
@@ -13,9 +32,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
-    <string>5</string>
+    <string>6</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.3.2</string>
+    <string>0.4.0</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
 </dict>

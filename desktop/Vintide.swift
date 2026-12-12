@@ -66,6 +66,10 @@ struct Library: View {
     @State private var setupMessage = ""
     @State private var download: URLSessionTask?
     @State private var setupTask: Task<Void, Never>?
+    @State private var removal: String?
+    @State private var review: LaunchRequest?
+    @State private var incomingFile: URL?
+    @State private var fileAfterCreate: URL?
     @State private var issue: InstallationIssue?
     @State private var installedLaunchers = Set<Launcher>()
     @State private var pending: Launcher?
@@ -80,6 +84,7 @@ struct Library: View {
     @State private var scanning = false
     @State private var revision = 0
     @State private var engineReady = false
+    @State private var initialCheckFinished = false
 
     var body: some View {
         NavigationSplitView {
@@ -88,12 +93,15 @@ struct Library: View {
                 Section("My spaces") {
                     ForEach(bottles, id: \.self) { bottle in
                         Label(bottle, systemImage: "shippingbox").tag(bottle)
+                            .contextMenu { deleteButton(bottle) }
                     }
                 }
             }
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 14) {
                     Divider()
+                    Text("Vintide " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""))
+                        .font(.caption).foregroundStyle(.secondary)
                     newBottle.keyboardShortcut("n")
                     Menu {
                         Button("Choose engine…") { showSetup() }
@@ -127,6 +135,7 @@ struct Library: View {
             }
         }
         .task {
+            defer { initialCheckFinished = true }
             await reload()
             if wine.isEmpty && bottles.isEmpty {
                 if let installed = Engine.available.first(where: { $0.installed }) {
@@ -142,6 +151,59 @@ struct Library: View {
             }
             do { _ = try await execute(["doctor"], wine: wine); engineReady = true }
             catch { showSetup() }
+        }
+        .onOpenURL { url in
+            guard url.isFileURL, ["exe", "msi", "lnk"].contains(url.pathExtension.lowercased()) else { return }
+            if activity != nil || review != nil {
+                notice = "Finish the current setup, then open this file again."
+            } else {
+                incomingFile = url
+                if initialCheckFinished && !engineReady && !setup { showSetup() }
+            }
+        }
+        .sheet(isPresented: Binding(get: { incomingFile != nil && engineReady && !setup }, set: {
+            if !$0 { incomingFile = nil }
+        })) {
+            if let file = incomingFile {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Open \(file.lastPathComponent)").font(.title2.bold()).lineLimit(2)
+                    Text("Choose where to run this file.").foregroundStyle(.secondary)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(bottles, id: \.self) { space in
+                                Button {
+                                    incomingFile = nil
+                                    selected = space
+                                    launch(space, file)
+                                } label: { Label(space, systemImage: "shippingbox") }.actionStyle()
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }.frame(height: min(205, CGFloat(bottles.count * 36)))
+                    HStack {
+                        Button("Cancel") { incomingFile = nil }.keyboardShortcut(.cancelAction)
+                        Spacer()
+                        Button("New Space") {
+                            incomingFile = nil
+                            fileAfterCreate = file
+                            name = ""
+                            creating = true
+                        }.actionStyle(primary: true)
+                    }
+                }.padding(24).frame(width: 380)
+            }
+        }
+        .sheet(item: $review) { request in
+            DependencySheet(request: request) { installers in
+                review = nil
+                runApp(request, with: installers)
+            }
+        }
+        .alert("Move space to Trash?", isPresented: Binding(get: { removal != nil },
+            set: { if !$0 { removal = nil } }), presenting: removal) { space in
+            Button("Cancel", role: .cancel) {}
+            Button("Move to Trash", role: .destructive) { trashSpace(space) }
+        } message: { space in
+            Text("“\(space)” and its installed apps, settings and saved files will move to the Trash. You can restore them with Put Back in Finder.")
         }
         .sheet(isPresented: $setup) { onboarding.interactiveDismissDisabled(activity != nil) }
         .sheet(item: $issue) { problem in
@@ -181,7 +243,11 @@ struct Library: View {
         .alert("New Space", isPresented: $creating) {
             TextField("Name", text: $name)
             Button("Cancel", role: .cancel) {}
-            Button("Create") { perform("Creating \(name)…", ["create", name]) }
+            Button("Create") {
+                let file = fileAfterCreate
+                fileAfterCreate = nil
+                perform("Creating \(name)…", ["create", name], thenOpen: file)
+            }
                 .disabled(name.isEmpty)
         } message: {
             Text("A space keeps apps and settings together. Give it a name like Studio or Games.")
@@ -327,9 +393,27 @@ struct Library: View {
     }
 
     private var newBottle: some View {
-        Button { if engineReady { name = ""; creating = true } else { showSetup() } } label: {
+        Button { if engineReady { fileAfterCreate = nil; name = ""; creating = true } else { showSetup() } } label: {
             Label("New Space", systemImage: "plus.circle")
         }.disabled(activity != nil)
+    }
+
+    private func deleteButton(_ space: String) -> some View {
+        Button(role: .destructive) { removal = space } label: {
+            Label("Delete Space…", systemImage: "trash")
+        }.disabled(activity != nil || running > 0)
+    }
+
+    private func trashSpace(_ space: String) {
+        guard running == 0, activity == nil, bottles.contains(space) else { return }
+        activity = "Moving \(space) to Trash…"
+        Task {
+            defer { activity = nil }
+            do {
+                try SpaceStorage.trash(space)
+                await reload()
+            } catch { notice = "Couldn’t move \(space) to the Trash. Close its apps and try again." }
+        }
     }
 
     private func applications(_ bottle: String) -> some View {
@@ -338,6 +422,10 @@ struct Library: View {
             HStack {
                 Text(bottle).font(.largeTitle.bold()).lineLimit(1)
                 Spacer()
+                Menu {
+                    deleteButton(bottle)
+                } label: { Image(systemName: "ellipsis.circle") }
+                    .menuStyle(.borderlessButton).fixedSize().help("Space options").accessibilityLabel("Space options")
                 Button("Settings") {
                     if engineReady { perform("Opening settings…", ["config", bottle]) }
                     else { showSetup() }
@@ -401,11 +489,41 @@ struct Library: View {
 
     private func launch(_ bottle: String, _ file: URL) {
         guard engineReady else { showSetup(); return }
+        guard activity == nil else { return }
+        activity = "Checking for nearby installers…"
+        Task {
+            let installers: [NearbyInstaller]
+            do { installers = try await Task.detached { try NearbyInstaller.scan(beside: file) }.value }
+            catch {
+                activity = nil
+                notice = "Couldn’t check for extra installers. Make sure the folder is accessible, then try again."
+                return
+            }
+            activity = nil
+            let request = LaunchRequest(space: bottle, app: file, installers: installers)
+            if request.installers.isEmpty { runApp(request, with: []) }
+            else { review = request }
+        }
+    }
+
+    private func runApp(_ request: LaunchRequest, with installers: [NearbyInstaller]) {
+        let bottle = request.space
         running += 1
         Task {
             defer { running -= 1 }
+            for installer in installers {
+                activity = "Installing \(installer.title)…"
+                do {
+                    _ = try await execute(["run", bottle, installer.file.path], wine: wine)
+                    activity = nil
+                } catch {
+                    activity = nil
+                    notice = "\(installer.title) setup didn’t finish. Your app hasn’t opened. Try again or choose Open without installing."
+                    return
+                }
+            }
             do {
-                _ = try await execute(["run", bottle, file.path], wine: wine)
+                _ = try await execute(["run", bottle, request.app.path], wine: wine)
                 if Launcher(rawValue: bottle) != nil { await reload() }
                 else if selected == bottle { revision += 1 }
             } catch { notice = error.localizedDescription }
@@ -427,15 +545,21 @@ struct Library: View {
         } catch { notice = error.localizedDescription }
     }
 
-    private func perform(_ title: String, _ args: [String]) {
+    private func perform(_ title: String, _ args: [String], thenOpen file: URL? = nil) {
         guard activity == nil else { return }
         activity = title
         Task {
-            defer { activity = nil }
+            defer { if activity == title { activity = nil } }
             do {
                 _ = try await execute(args, wine: wine)
                 if args.first == "doctor" { notice = "Your engine is ready." }
-                else { await reload(prefer: args.first == "create" ? args.last : nil) }
+                else {
+                    await reload(prefer: args.first == "create" ? args.last : nil)
+                    if let file, let space = args.last {
+                        activity = nil
+                        launch(space, file)
+                    }
+                }
             } catch { notice = error.localizedDescription }
         }
     }

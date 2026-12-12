@@ -3,6 +3,7 @@ import Foundation
 @main
 struct CatalogTests {
     static func main() async throws {
+        try checkSpaceFiles()
         func engines(_ major: Int, _ minor: Int = 0) -> [Engine] {
             Engine.choices(on: .init(majorVersion: major, minorVersion: minor, patchVersion: 0), appleSilicon: true)
         }
@@ -81,5 +82,34 @@ struct CatalogTests {
             }
         }
         print("Catalog checks passed")
+    }
+
+    static func checkSpaceFiles() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let space = root.appending(path: "Test Space")
+        let folder = space.appending(path: "drive_c/Game")
+        let redist = folder.appending(path: "_CommonRedist/DirectX/Jun2010")
+        try fm.createDirectory(at: redist, withIntermediateDirectories: true)
+        try Data().write(to: space.appending(path: ".vintide"))
+        let checked = try SpaceStorage.checkedSpace("Test Space", under: root)
+        precondition(checked.path == space.path)
+        try fm.createSymbolicLink(at: root.appending(path: "Link"), withDestinationURL: space)
+        for invalid in ["..", "Test Space/drive_c", "Link", "missing"] {
+            precondition((try? SpaceStorage.checkedSpace(invalid, under: root)) == nil)
+        }
+        try Data().write(to: redist.appending(path: "DXSETUP.EXE"))
+        for name in ["Game.exe", "steam.exe", "EpicGamesLauncher.exe", "vc_redist.x64.exe", "OtherSetup.exe", "Game.msi"] {
+            try Data().write(to: folder.appending(path: name))
+        }
+        try fm.createSymbolicLink(at: folder.appending(path: "redist"), withDestinationURL: redist)
+        try fm.createSymbolicLink(at: folder.appending(path: "vcredist_x86.exe"), withDestinationURL: folder.appending(path: "OtherSetup.exe"))
+        let matches = try NearbyInstaller.scan(beside: folder.appending(path: "Game.exe"))
+        precondition(Set(matches.map(\.relativePath)) == ["vc_redist.x64.exe", "_CommonRedist/DirectX/Jun2010/DXSETUP.EXE"])
+        for name in ["steam.exe", "EpicGamesLauncher.exe", "vc_redist.x64.exe", "Game.msi"] {
+            let skipped = try NearbyInstaller.scan(beside: folder.appending(path: name))
+            precondition(skipped.isEmpty)
+        }
     }
 }

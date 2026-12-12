@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 cargo build --release --locked
-bundle="${VINTIDE_APP_OUTPUT:-target/Vintide.app}"
+bundle="${VINTIDE_APP_OUTPUT:-target/build.noindex/Vintide.app}"
 contents="$bundle/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 cp desktop/Info.plist "$contents/"

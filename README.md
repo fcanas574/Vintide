@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.3.2-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.4.0-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -33,7 +33,7 @@ Windows apps there requires a compatible local build, which we haven't verified.
 git clone https://github.com/fcanas574/Vintide.git
 cd Vintide
 bash desktop/build.sh
-open target/Vintide.app
+open target/build.noindex/Vintide.app
 ```
 
 1. Choose **Install Sikarugir** or select **Wine Stable**. To switch later, use the gear menu → **Choose engine**. This setting applies to all spaces.
@@ -42,6 +42,23 @@ open target/Vintide.app
 
 Setup preserves your existing Wine selection. Vintide uses the engine directly, so features specific to the separate Sikarugir wrapper are unavailable. On macOS 26 and later,
 controls use Liquid Glass. Earlier versions use standard Mac controls.
+
+### Opening other Windows apps
+
+Use **Open File** inside a space, or choose **Open With → Vintide** in Finder.
+For EXEs other than Steam, Epic and recognized installers, Vintide checks the containing
+folder and common folders like `_CommonRedist`, `Redist` and `Dependencies`.
+It recognizes common Visual C++, .NET, DirectX, XNA, WebView2, OpenAL and Unreal
+installers by filename. These are suggestions. Vintide cannot infer which packages your app
+requires or verify the publisher of local files. Select the ones you trust or choose
+**Open without installing**.
+
+### Removing a space
+
+Close any Windows apps, then right-click a space or open its **•••** menu.
+Choose **Delete Space** and confirm **Move to Trash**. This includes installed apps
+and saves inside the space. To restore it, use **Put Back** in Finder before
+emptying the Trash and refresh the library.
 
 The [catalog](desktop/Catalog.swift) checks the x86 and x64 runtimes before each install.
 Retrying reuses the named bottle and skips current dependencies. Each download must match its pinned SHA-256.
