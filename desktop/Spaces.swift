@@ -16,7 +16,7 @@ enum SpaceStorage {
               try files.attributesOfItem(atPath: space.path)[.type] as? FileAttributeType == .typeDirectory,
               try files.attributesOfItem(atPath: space.appending(path: ".vintide").path)[.type] as? FileAttributeType == .typeRegular,
               try files.attributesOfItem(atPath: space.appending(path: "drive_c").path)[.type] as? FileAttributeType == .typeDirectory
-        else { throw SetupError("This folder isn’t a Vintide space.") }
+        else { throw SetupError(localized("This folder isn’t a Vintide space.")) }
         return space
     }
 
@@ -67,7 +67,7 @@ struct NearbyInstaller: Identifiable, Sendable {
             let keys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey]
             guard let entries = try? FileManager.default.contentsOfDirectory(at: folder,
                 includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]) else {
-                if depth == 0 { throw SetupError("Couldn’t read the folder containing this app.") }
+                if depth == 0 { throw SetupError(localized("Couldn’t read the folder containing this app.")) }
                 continue
             }
             for url in entries {

@@ -21,17 +21,17 @@ struct Package {
             hash.update(data: bytes)
         }
         guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == digest else {
-            throw SetupError("The download didn’t match the expected file. Vintide stopped before opening it. Check for a Vintide update or use Open File with an installer you trust.", retryable: false)
+            throw SetupError(localized("The download didn’t match the expected file. Vintide stopped before opening it. Check for a Vintide update or use Open File with an installer you trust."), retryable: false)
         }
     }
 
     func download(into folder: URL, report: Engine.Report? = nil) async throws -> URL {
-        let observer = DownloadObserver { task in report?("Downloading graphics…", task) }
+        let observer = DownloadObserver { task in report?(localized("Downloading graphics…"), task) }
         let (temp, response) = try await URLSession.shared.download(from: source, delegate: observer)
-        report?("Checking and preparing graphics…", nil)
+        report?(localized("Checking and preparing graphics…"), nil)
         defer { try? FileManager.default.removeItem(at: temp) }
         guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.scheme == "https" else {
-            throw SetupError("Could not download \(file). Try again later.")
+            throw SetupError(localized("Could not download %@. Try again later.", file))
         }
         try verify(temp)
         let url = folder.appending(path: file)
@@ -48,7 +48,7 @@ struct SetupError: LocalizedError {
 
 struct CommandError: LocalizedError {
     let details: String
-    var errorDescription: String? { "The Windows command didn’t finish. Check your engine in the sidebar and try again." }
+    var errorDescription: String? { localized("The Windows command didn’t finish. Check your engine in the sidebar and try again.") }
 }
 
 struct InstallationIssue: Error, Identifiable {
@@ -118,23 +118,23 @@ enum Launcher: String, CaseIterable, Identifiable {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: folder) }
         func download(_ package: Package, name: String) async throws -> URL {
-            await progress("Downloading \(name)…")
+            await progress(localized("Downloading %@…", name))
             do { return try await fetch(package, folder) }
             catch let error as SetupError {
-                throw InstallationIssue(self, "Couldn’t download \(name)", error.localizedDescription,
+                throw InstallationIssue(self, localized("Couldn’t download %@", name), error.localizedDescription,
                                         canRetry: error.retryable)
             } catch {
-                throw InstallationIssue(self, "Couldn’t download \(name)",
-                    "Check your connection and try again. Your space is saved.", error: error)
+                throw InstallationIssue(self, localized("Couldn’t download %@", name),
+                    localized("Check your connection and try again. Your space is saved."), error: error)
             }
         }
         let names = try await run(["list"]).split(separator: "\n")
         if !names.contains(Substring(rawValue)) {
-            await progress("Creating \(rawValue) space…")
+            await progress(localized("Creating %@ space…", rawValue))
             do { _ = try await run(["create", rawValue]) }
             catch {
-                throw InstallationIssue(self, "Couldn’t create the \(rawValue) space",
-                    "Check your engine in the sidebar and make sure there’s room on your Mac.", error: error)
+                throw InstallationIssue(self, localized("Couldn’t create the %@ space", rawValue),
+                    localized("Check your engine in the sidebar and make sure there’s room on your Mac."), error: error)
             }
         }
         for (arch, dependency) in Self.dependencies {
@@ -147,44 +147,44 @@ enum Launcher: String, CaseIterable, Identifiable {
             if await installed() { continue }
             let label = arch == "x86" ? "Visual C++ (32-bit)" : "Visual C++ (64-bit)"
             let file = try await download(dependency, name: label)
-            await progress("Opening \(label) setup. This can take a minute…")
+            await progress(localized("Opening %@ setup. This can take a minute…", label))
             var failure: Error?
             do { _ = try await run(["run", rawValue, file.path, "/install", "/norestart"]) }
             catch { failure = error }
-            await progress("Checking \(label)…")
+            await progress(localized("Checking %@…", label))
             guard await installed() else {
-                throw InstallationIssue(self, "\(label) is still needed",
-                    "Try again and finish the Microsoft installer before continuing to \(rawValue).", error: failure)
+                throw InstallationIssue(self, localized("%@ is still needed", label),
+                    localized("Try again and finish the Microsoft installer before continuing to %@.", rawValue), error: failure)
             }
         }
         let installer = try await download(package, name: rawValue)
         let previouslyInstalled = location(in: try await run(["apps", rawValue])) != nil
         if self == .epic, !previouslyInstalled, let prepareMetal {
-            await progress("Preparing Metal graphics for Epic…")
+            await progress(localized("Preparing Metal graphics for Epic…"))
             do { try await prepareMetal() }
             catch {
-                throw InstallationIssue(self, "Couldn’t prepare graphics for Epic",
-                    "Check your connection and try again. Your space and Microsoft setup are saved.", error: error)
+                throw InstallationIssue(self, localized("Couldn’t prepare graphics for Epic"),
+                    localized("Check your connection and try again. Your space and Microsoft setup are saved."), error: error)
             }
         }
-        await progress(self == .steam ? "Installing Steam in your space…" : "Opening \(rawValue) setup…")
+        await progress(self == .steam ? localized("Installing Steam in your space…") : localized("Opening %@ setup…", rawValue))
         var failure: Error?
         let command = ["run", rawValue, installer.path] + (self == .steam ? ["/S"] : [])
         do { _ = try await run(command) }
         catch { failure = error }
-        await progress("Looking for \(rawValue)…")
+        await progress(localized("Looking for %@…", rawValue))
         let found = location(in: try await run(["apps", rawValue])) != nil
         if previouslyInstalled && failure != nil && found {
-            throw InstallationIssue(self, "Couldn’t confirm the reinstall",
-                "Your existing copy of \(rawValue) is still in this space. You can open it or try setup again.", error: failure)
+            throw InstallationIssue(self, localized("Couldn’t confirm the reinstall"),
+                localized("Your existing copy of %@ is still in this space. You can open it or try setup again.", rawValue), error: failure)
         }
         guard found else {
             if self == .steam {
-                throw InstallationIssue(self, "Steam setup didn’t finish",
-                    "The installer closed without adding Steam. Your space is saved. Try again or check the selected engine in the sidebar.", error: failure)
+                throw InstallationIssue(self, localized("Steam setup didn’t finish"),
+                    localized("The installer closed without adding Steam. Your space is saved. Try again or check the selected engine in the sidebar."), error: failure)
             }
-            throw InstallationIssue(self, "\(rawValue) setup didn’t finish",
-                "Your space is ready, but Vintide couldn’t find \(rawValue). Try again using the default folder. If you installed it elsewhere, choose View space, then Open File.", error: failure)
+            throw InstallationIssue(self, localized("%@ setup didn’t finish", rawValue),
+                localized("Your space is ready, but Vintide couldn’t find %@. Try again using the default folder. If you installed it elsewhere, choose View space, then Open File.", rawValue), error: failure)
         }
     }
 }

@@ -12,7 +12,7 @@ struct GraphicsPicker: View {
     @State private var selection: GraphicsLayer
     @State private var operation: Task<Void, Never>?
     @State private var transfer: URLSessionTask?
-    @State private var status = "Preparing graphics…"
+    @State private var status = localized("Preparing graphics…")
     @State private var failure: String?
 
     init(space: String, saved: @escaping () -> Void) {
@@ -22,14 +22,14 @@ struct GraphicsPicker: View {
     }
 
     private func size(_ layer: GraphicsLayer) -> String {
-        if !layer.available { return "Unavailable" }
-        if GraphicsStore.selected(space) == layer && GraphicsStore.ready(layer) { return "Current" }
-        if GraphicsStore.ready(layer) { return "Ready" }
+        if !layer.available { return localized("Unavailable") }
+        if GraphicsStore.selected(space) == layer && GraphicsStore.ready(layer) { return localized("Current") }
+        if GraphicsStore.ready(layer) { return localized("Ready") }
         switch layer {
         case .dxvk: return "3 MB"
         case .dxmt: return "34 MB"
         case .d3dMetal: return "239 MB"
-        case .standard: return "Built in"
+        case .standard: return localized("Built in")
         }
     }
 
@@ -73,7 +73,7 @@ struct GraphicsPicker: View {
                 Button("Cancel") { operation?.cancel(); transfer?.cancel(); dismiss() }
                     .keyboardShortcut(.cancelAction).actionStyle()
                 Spacer()
-                Button(GraphicsStore.ready(selection) ? "Apply" : "Download & Apply") { apply() }
+                Button(LocalizedStringKey(GraphicsStore.ready(selection) ? "Apply" : "Download & Apply")) { apply() }
                     .actionStyle(primary: true).keyboardShortcut(.defaultAction)
                     .disabled(operation != nil || !selection.available ||
                               (GraphicsStore.selected(space) == selection && GraphicsStore.ready(selection)))
@@ -92,7 +92,7 @@ struct GraphicsPicker: View {
                 saved()
                 dismiss()
             } catch {
-                if !Task.isCancelled { failure = "Graphics unchanged. \(error.localizedDescription)" }
+                if !Task.isCancelled { failure = localized("Graphics unchanged. %@", error.localizedDescription) }
             }
         }
     }

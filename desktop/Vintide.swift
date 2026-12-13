@@ -12,7 +12,7 @@ private func execute(_ args: [String], wine: String) async throws -> String {
     return try await Task.detached {
         let process = Process()
         guard let cli = Bundle.main.url(forResource: "vintide", withExtension: nil) else {
-            throw SetupError("Vintide is missing a required file. Please reinstall the app.")
+            throw SetupError(localized("Vintide is missing a required file. Please reinstall the app."))
         }
         process.executableURL = cli
         process.arguments = args
@@ -122,7 +122,7 @@ struct Library: View {
                     newBottle.keyboardShortcut("n")
                     Menu {
                         Button("Choose engine…") { showSetup() }
-                        Button("Check engine") { perform("Checking engine…", ["doctor"]) }
+                        Button("Check engine") { perform(localized("Checking engine…"), ["doctor"]) }
                         Button("Choose a local Wine file…") { chooseWine() }
                         if !wine.isEmpty {
                             Button("Use system Wine") { configureWine("") }
@@ -145,7 +145,7 @@ struct Library: View {
                     } else if activity == nil {
                         pending = launcher
                     } else {
-                        notice = "Finish the current setup before installing another launcher."
+                        notice = localized("Finish the current setup before installing another launcher.")
                     }
                 }
             } else if let selected, selected != catalogID {
@@ -156,7 +156,7 @@ struct Library: View {
             if !setup && (activity != nil || running > 0) {
                 HStack {
                     ProgressView().controlSize(.small)
-                    Text(activity ?? "Running Windows apps (\(running))").lineLimit(2)
+                    Text(activity ?? localized("Running Windows apps (%d)", running)).lineLimit(2)
                     Spacer()
                     if let installerWindow, !installerWindow.isTerminated {
                         Button("Show installer") {
@@ -188,7 +188,7 @@ struct Library: View {
         .onOpenURL { url in
             guard url.isFileURL, ["exe", "msi", "lnk"].contains(url.pathExtension.lowercased()) else { return }
             if activity != nil || review != nil {
-                notice = "Finish the current setup, then open this file again."
+                notice = localized("Finish the current setup, then open this file again.")
             } else {
                 incomingFile = url
                 if initialCheckFinished && !engineReady && !setup { showSetup() }
@@ -258,16 +258,16 @@ struct Library: View {
             Button("Install") { install(item) }
             Button("Cancel", role: .cancel) {}
         } message: { item in
-            let action = bottles.contains(item.rawValue) ? "Use the existing" : "Create a new"
+            let action = bottles.contains(item.rawValue) ? localized("Use the existing") : localized("Create a new")
             let instructions = item == .steam
-                ? "After any Microsoft setup prompts, Steam installs automatically in its default folder."
-                : "Follow the installer prompts and keep the default folder."
+                ? localized("After any Microsoft setup prompts, Steam installs automatically in its default folder.")
+                : localized("Follow the installer prompts and keep the default folder.")
             let graphics = useEpicMetal(item) && installedLaunchers[item] == nil
-                ? " Vintide will set up DXMT graphics for Epic." : ""
+                ? localized(" Vintide will set up DXMT graphics for Epic.") : ""
             let downloadTip = item == .epic && wine == Engine.sikarugir.path
-                ? "\n\nIf Epic shows DP-07 when downloading games with Sikarugir 10.0 r8, try a compatible Wine 11 engine. Quit all Windows apps, then open the Sikarugir menu in the sidebar and select “Choose engine…” → Wine Stable (Wine 11). This changes the engine for all spaces."
+                ? localized("\n\nIf Epic shows DP-07 when downloading games with Sikarugir 10.0 r8, try a compatible Wine 11 engine. Quit all Windows apps, then open the Sikarugir menu in the sidebar and select “Choose engine…” → Wine Stable (Wine 11). This changes the engine for all spaces.")
                 : ""
-            Text("\(action) space for \(item.rawValue). \(instructions)\(graphics)\(downloadTip)")
+            Text(localized("%@ space for %@. %@%@%@", action, item.rawValue, instructions, graphics, downloadTip))
         }
         .onChange(of: selected) { _ in
             query = ""
@@ -301,7 +301,7 @@ struct Library: View {
             Button("Create") {
                 let file = fileAfterCreate
                 fileAfterCreate = nil
-                perform("Creating \(name)…", ["create", name], thenOpen: file)
+                perform(localized("Creating %@…", name), ["create", name], thenOpen: file)
             }
                 .disabled(name.isEmpty)
         } message: {
@@ -313,7 +313,7 @@ struct Library: View {
     }
 
     private var engineName: String {
-        Engine.allCases.first(where: { $0.path == wine })?.rawValue ?? (wine.isEmpty ? "App settings" : "Custom Wine")
+        Engine.allCases.first(where: { $0.path == wine })?.rawValue ?? (wine.isEmpty ? localized("App settings") : localized("Custom Wine"))
     }
 
     private func showSetup() {
@@ -327,21 +327,21 @@ struct Library: View {
             if let logo = Bundle.main.image(forResource: "logo.svg") {
                 Image(nsImage: logo).resizable().frame(width: 76, height: 76)
             }
-            Text(bottles.isEmpty ? "Welcome to Vintide" : "Choose an engine").font(.largeTitle.bold())
+            Text(LocalizedStringKey(bottles.isEmpty ? "Welcome to Vintide" : "Choose an engine")).font(.largeTitle.bold())
             if Engine.available.isEmpty {
                 Text("This Mac needs an Apple silicon engine. Both download options require Rosetta, which is no longer generally available. You can still browse your library or choose a compatible local Wine build.")
             } else {
-                Text(bottles.isEmpty
+                Text(LocalizedStringKey(bottles.isEmpty
                      ? "Choose how to run Windows apps on your Mac. You can change this later."
-                     : "This choice applies to all your spaces. Switching engines can update their Windows settings.")
+                     : "This choice applies to all your spaces. Switching engines can update their Windows settings."))
                 if Engine.available.count > 1 {
                     Picker("Engine", selection: $engine) {
                         ForEach(Engine.available) { option in Text(option.rawValue).tag(option) }
                     }.pickerStyle(.segmented).labelsHidden().disabled(activity != nil)
                 }
                 VStack(spacing: 5) {
-                    Text(engine == .sikarugir ? "Wine 10 for games" : "Wine 11 for everyday apps").font(.headline)
-                    Text(engine.installed ? "Already on this Mac" : "\(engine.rawValue) · \(engine.size) download")
+                    Text(LocalizedStringKey(engine == .sikarugir ? "Wine 10 for games" : "Wine 11 for everyday apps")).font(.headline)
+                    Text(LocalizedStringKey(engine.installed ? "Already on this Mac" : "\(engine.rawValue) · \(engine.size) download"))
                     #if arch(arm64)
                     Text("Requires Rosetta on Apple silicon.").font(.caption)
                     #endif
@@ -357,13 +357,13 @@ struct Library: View {
                 Button("Cancel") { setupTask?.cancel() }.actionStyle()
             } else {
                 if !Engine.available.isEmpty {
-                    Button(engine.installed ? "Use \(engine.rawValue)" : "Install \(engine.rawValue)") {
+                    Button(LocalizedStringKey(engine.installed ? "Use \(engine.rawValue)" : "Install \(engine.rawValue)")) {
                         configureWine(nil)
                     }.actionStyle(primary: true).controlSize(.large).keyboardShortcut(.defaultAction)
                 }
                 HStack {
                     Button("Choose local Wine…") { chooseWine() }.actionStyle()
-                    Button(bottles.isEmpty ? "Browse first" : "Cancel") { setup = false }.actionStyle()
+                    Button(LocalizedStringKey(bottles.isEmpty ? "Browse first" : "Cancel")) { setup = false }.actionStyle()
                 }
             }
         }.multilineTextAlignment(.center).padding(34).frame(width: 480)
@@ -373,7 +373,7 @@ struct Library: View {
     private func configureWine(_ candidate: String?) {
         setup = true
         setupMessage = ""
-        activity = candidate == nil && !engine.installed ? "Downloading and checking \(engine.rawValue)…" : "Checking Wine…"
+        activity = candidate == nil && !engine.installed ? localized("Downloading and checking %@…", engine.rawValue) : localized("Checking Wine…")
         setupTask = Task {
             defer { activity = nil; setupTask = nil; download = nil }
             do {
@@ -445,7 +445,7 @@ struct Library: View {
                 let window = setup.find(excluding: existing)
                 if window != installerWindow {
                     installerWindow = window
-                    activity = window == nil ? opening : "Follow the \(setup.title) setup window."
+                    activity = window == nil ? opening : localized("Follow the %@ setup window.", setup.title)
                 }
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
@@ -464,7 +464,7 @@ struct Library: View {
 
     private func install(_ item: Launcher) {
         guard engineReady else { showSetup(); return }
-        activity = "Checking Wine…"
+        activity = localized("Checking Wine…")
         Task {
             defer { activity = nil }
             do { _ = try await execute(["doctor"], wine: wine); engineReady = true }
@@ -478,8 +478,8 @@ struct Library: View {
                 if item == .steam { installedSteam = installedLaunchers[item] }
             } catch {
                 await reload()
-                issue = error as? InstallationIssue ?? InstallationIssue(item, "Couldn’t check \(item.rawValue)",
-                    "Check the space in your library before trying again.", error: error)
+                issue = error as? InstallationIssue ?? InstallationIssue(item, localized("Couldn’t check %@", item.rawValue),
+                    localized("Check the space in your library before trying again."), error: error)
             }
         }
     }
@@ -498,13 +498,13 @@ struct Library: View {
 
     private func trashSpace(_ space: String) {
         guard running == 0, activity == nil, bottles.contains(space) else { return }
-        activity = "Moving \(space) to Trash…"
+        activity = localized("Moving %@ to Trash…", space)
         Task {
             defer { activity = nil }
             do {
                 try SpaceStorage.trash(space)
                 await reload()
-            } catch { notice = "Couldn’t move \(space) to the Trash. Close its apps and try again." }
+            } catch { notice = localized("Couldn’t move %@ to the Trash. Close its apps and try again.", space) }
         }
     }
 
@@ -522,7 +522,7 @@ struct Library: View {
                 } label: { Image(systemName: "ellipsis.circle") }
                     .menuStyle(.borderlessButton).fixedSize().help("Space options").accessibilityLabel("Space options")
                 Button("Settings") {
-                    if engineReady { perform("Opening settings…", ["config", bottle]) }
+                    if engineReady { perform(localized("Opening settings…"), ["config", bottle]) }
                     else { showSetup() }
                 }.actionStyle()
                 Button("Open File…") { chooseFile(bottle) }.actionStyle(primary: true)
@@ -545,7 +545,7 @@ struct Library: View {
                 }.padding(14).background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
             }
             HStack(spacing: 10) {
-                Text(showAllFiles ? "All files" : "Apps & Games").font(.title3.bold())
+                Text(LocalizedStringKey(showAllFiles ? "All files" : "Apps & Games")).font(.title3.bold())
                 Text("\(matches.count)").foregroundStyle(.secondary).monospacedDigit()
                 Spacer()
                 HStack {
@@ -563,7 +563,7 @@ struct Library: View {
             if scanning {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if matches.isEmpty {
-                Text(visible.isEmpty ? "Use Open File to open a Windows installer or application." : "No matching apps.")
+                Text(LocalizedStringKey(visible.isEmpty ? "Use Open File to open a Windows installer or application." : "No matching apps."))
                     .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
@@ -588,7 +588,7 @@ struct Library: View {
 
     private func chooseWine() {
         let panel = NSOpenPanel()
-        panel.prompt = "Select Wine"
+        panel.prompt = localized("Select Wine")
         panel.showsHiddenFiles = true
         panel.treatsFilePackagesAsDirectories = true
         if panel.runModal() == .OK, let url = panel.url {
@@ -599,7 +599,7 @@ struct Library: View {
     private func chooseFile(_ bottle: String) {
         guard engineReady else { showSetup(); return }
         let panel = NSOpenPanel()
-        panel.prompt = "Run"
+        panel.prompt = localized("Run")
         panel.allowedContentTypes = ["exe", "msi", "lnk"].compactMap { UTType(filenameExtension: $0) }
         if panel.runModal() == .OK, let url = panel.url { launch(bottle, url) }
     }
@@ -607,13 +607,13 @@ struct Library: View {
     private func launch(_ bottle: String, _ file: URL) {
         guard engineReady else { showSetup(); return }
         guard activity == nil else { return }
-        activity = "Checking for nearby installers…"
+        activity = localized("Checking for nearby installers…")
         Task {
             let installers: [NearbyInstaller]
             do { installers = try await Task.detached { try NearbyInstaller.scan(beside: file) }.value }
             catch {
                 activity = nil
-                notice = "Couldn’t check for extra installers. Make sure the folder is accessible, then try again."
+                notice = localized("Couldn’t check for extra installers. Make sure the folder is accessible, then try again.")
                 return
             }
             activity = nil
@@ -629,13 +629,13 @@ struct Library: View {
         Task {
             defer { running -= 1 }
             for installer in installers {
-                activity = "Installing \(installer.title)…"
+                activity = localized("Installing %@…", installer.title)
                 do {
                     _ = try await execute(["run", bottle, installer.file.path], wine: wine)
                     activity = nil
                 } catch {
                     activity = nil
-                    notice = "\(installer.title) setup didn’t finish. Your app hasn’t opened. Try again or choose Open without installing."
+                    notice = localized("%@ setup didn’t finish. Your app hasn’t opened. Try again or choose Open without installing.", installer.title)
                     return
                 }
             }
@@ -645,7 +645,7 @@ struct Library: View {
                 else if selected == bottle { revision += 1 }
             } catch {
                 if let game, let service = game.service {
-                    notice = "Couldn’t start \(game.title) through \(service). Open \(service) in this space, sign in and try launching the game from its library."
+                    notice = localized("Couldn’t start %@ through %@. Open %@ in this space, sign in and try launching the game from its library.", game.title, service, service)
                 } else { notice = error.localizedDescription }
             }
         }
@@ -673,7 +673,7 @@ struct Library: View {
             defer { if activity == title { activity = nil } }
             do {
                 _ = try await execute(args, wine: wine)
-                if args.first == "doctor" { notice = "Your engine is ready." }
+                if args.first == "doctor" { notice = localized("Your engine is ready.") }
                 else {
                     await reload(prefer: args.first == "create" ? args.last : nil)
                     if let file, let space = args.last {

@@ -12,7 +12,7 @@ struct MacLaunchers: View {
                 HStack(spacing: 12) {
                     ForEach(options) { option in
                         Link(destination: option.download) {
-                            Label(option.rawValue, systemImage: "arrow.up.right.square")
+                    Label(LocalizedStringKey(option.rawValue), systemImage: "arrow.up.right.square")
                                 .padding(.horizontal, 14).padding(.vertical, 9).floatingBar()
                         }
                     }
@@ -76,16 +76,16 @@ struct PlayOptions: View {
             if let details, !details.reviews.isEmpty {
                 Divider()
                 if details.wineCount > 0 {
-                    Label("Wine · \(details.wineCount) of \(details.wineReports) reports rated playable or better", systemImage: "checkmark.circle.fill")
+                    Label(localized("Wine · %d of %d reports rated playable or better", details.wineCount, details.wineReports), systemImage: "checkmark.circle.fill")
                         .fontWeight(.semibold).foregroundStyle(.green)
                     if stores.steam != nil || stores.epic != nil {
                         Text("Try the Windows edition in Vintide").foregroundStyle(.secondary)
                         HStack {
                             if stores.steam != nil {
-                                Button(installed.contains(.steam) ? "View Steam space" : "Set up Steam…") { choose(.steam) }.buttonStyle(.bordered).foregroundStyle(.primary)
+                                Button(LocalizedStringKey(installed.contains(.steam) ? "View Steam space" : "Set up Steam…")) { choose(.steam) }.buttonStyle(.bordered).foregroundStyle(.primary)
                             }
                             if stores.epic != nil {
-                                Button(installed.contains(.epic) ? "View Epic space" : "Set up Epic…") { choose(.epic) }.buttonStyle(.bordered).foregroundStyle(.primary)
+                                Button(LocalizedStringKey(installed.contains(.epic) ? "View Epic space" : "Set up Epic…")) { choose(.epic) }.buttonStyle(.bordered).foregroundStyle(.primary)
                             }
                         }
                     }
