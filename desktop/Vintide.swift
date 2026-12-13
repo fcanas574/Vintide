@@ -260,7 +260,10 @@ struct Library: View {
                 : "Follow the installer prompts and keep the default folder."
             let graphics = useEpicMetal(item) && installedLaunchers[item] == nil
                 ? " Vintide will set up Metal graphics for Epic." : ""
-            Text("\(action) space for \(item.rawValue). \(instructions)\(graphics)")
+            let downloadTip = item == .epic && wine == Engine.sikarugir.path
+                ? "\n\nIf Epic shows DP-07 when downloading games with Sikarugir 10.0 r8, try a compatible Wine 11 engine. Quit all Windows apps, then open the Sikarugir menu in the sidebar and select “Choose engine…” → Wine Stable (Wine 11). This changes the engine for all spaces."
+                : ""
+            Text("\(action) space for \(item.rawValue). \(instructions)\(graphics)\(downloadTip)")
         }
         .onChange(of: selected) { _ in
             query = ""
