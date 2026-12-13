@@ -88,6 +88,7 @@ struct Library: View {
     @State private var download: URLSessionTask?
     @State private var setupTask: Task<Void, Never>?
     @State private var removal: String?
+    @State private var gameRemoval: (id: String, title: String)?
     @State private var review: LaunchRequest?
     @State private var incomingFile: URL?
     @State private var fileAfterCreate: URL?
@@ -258,6 +259,13 @@ struct Library: View {
         }
         .sheet(item: $graphicsTarget) { target in
             GraphicsPicker(space: target.space) { revision += 1 }
+        }
+        .alert("Uninstall game?", isPresented: Binding(get: { gameRemoval != nil },
+            set: { if !$0 { gameRemoval = nil } }), presenting: gameRemoval) { game in
+            Button("Cancel", role: .cancel) {}
+            Button("Move to Trash", role: .destructive) { uninstall(game.id, title: game.title) }
+        } message: { game in
+            Text(localized("The folder for %@ and any saves inside it will move to the Trash. You can reinstall the game from Epic Library.", game.title))
         }
         .alert("Move space to Trash?", isPresented: Binding(get: { removal != nil },
             set: { if !$0 { removal = nil } }), presenting: removal) { space in
@@ -707,6 +715,20 @@ struct Library: View {
         }.disabled(activity != nil || running > 0 || (space == EpicLibrary.space && epicSession.task != nil))
     }
 
+    private func uninstall(_ id: String, title: String) {
+        guard let library = epicLibrary, activity == nil, epicSession.task == nil else { return }
+        activity = localized("Moving %@ to Trash…", title)
+        Task {
+            defer {
+                epicSession.readInstalled(library)
+                revision += 1
+                activity = nil
+            }
+            do { try await library.uninstall(id) }
+            catch { notice = localized("Couldn’t move %@ to the Trash. Close its apps and try again.", title) }
+        }
+    }
+
     private func trashSpace(_ space: String) {
         guard running == 0, activity == nil, bottles.contains(space),
               space != EpicLibrary.space || epicSession.task == nil else { return }
@@ -775,7 +797,7 @@ struct Library: View {
                 }, check: { title in
                     compatibilitySearch = title
                     selected = compatibilityID
-                })
+                }, remove: { gameRemoval = ($0, $1) })
             } else {
                 installedApps(bottle, visible: visible, matches: matches)
             }
@@ -824,6 +846,8 @@ struct Library: View {
                         AppTile(app: app, checkCompatibility: {
                             compatibilitySearch = app.title
                             selected = compatibilityID
+                        }, remove: app.epicID.map { id in
+                            { gameRemoval = (id, app.title) }
                         }) {
                             if app.launcher != nil {
                                 guard engineReady else { showSetup(); return }

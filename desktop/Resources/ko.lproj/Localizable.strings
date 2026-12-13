@@ -321,3 +321,6 @@
 "Or choose a library or file" = "또는 라이브러리나 파일 선택";
 "Resume" = "이어받기";
 "Vintide checks Visual C++ in your game space. Follow any Microsoft prompts, then sign in to Epic Library." = "Vintide가 게임 공간에 Visual C++이 설치되어 있는지 확인합니다. Microsoft 안내가 표시되면 안내에 따른 후 Epic 라이브러리에 로그인하세요.";
+"Uninstall game…" = "게임 삭제…";
+"Uninstall game?" = "게임을 삭제할까요?";
+"The folder for %@ and any saves inside it will move to the Trash. You can reinstall the game from Epic Library." = "%@ 폴더와 그 안의 저장 데이터가 휴지통으로 이동합니다. Epic 라이브러리에서 게임을 다시 설치할 수 있습니다.";

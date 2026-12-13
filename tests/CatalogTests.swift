@@ -241,6 +241,11 @@ struct CatalogTests {
             echo ' - Downloaded: 40.00 MiB, Written: 63.00 MiB' >&2
             printf ' + Download\t- 7.50 MiB/s (raw) / 11.20 MiB/s (decompressed)\n' >&2
             printf '{"Game-123":{"app_name":"Game-123","title":"My Game","install_path":"%s","executable":"bin/Test.exe","platform":"Windows"}}' "$7/$9" > installed.json ;;
+          "-y uninstall")
+            test "$3" = Game-123
+            test "$4" = --keep-files
+            test "$5" = --skip-uninstaller
+            if test ! -f locked; then echo '{}' > installed.json; fi ;;
           "launch Game-123")
             test "$3" = --wine && test "$4" = "/test engine/wine" || exit 1
             test "$5" = --wine-prefix
@@ -287,6 +292,28 @@ struct CatalogTests {
         precondition(latest.details.contains("MB/s") && latest.details.contains(" / "))
         guard let installed = library.installed().first else { fatalError("Missing game") }
         try await library.launch(installed, wine: "/test engine/wine")
+        let trash = root.appending(component: "test-trash")
+        func moveGame(_ path: URL) throws -> URL? {
+            precondition(path.path == game.path)
+            try fm.moveItem(at: path, to: trash)
+            return trash
+        }
+        let lock = library.profile.appending(component: "locked")
+        try Data().write(to: lock)
+        try Data().write(to: marker)
+        do {
+            try await library.uninstall(id, trash: moveGame)
+            fatalError("Unchanged helper records must roll back the move")
+        } catch {}
+        precondition(library.installed().count == 1 && library.canResume(id))
+        try fm.removeItem(at: lock)
+        try await library.uninstall(id, trash: moveGame)
+        precondition(!library.canResume(id) && library.installed().isEmpty && fm.fileExists(atPath: trash.path))
+        try fm.moveItem(at: trash, to: game)
+        try Data().write(to: marker)
+        try await library.uninstall(id, trash: moveGame)
+        precondition(!library.canResume(id) && !fm.fileExists(atPath: game.path))
+        try fm.moveItem(at: trash, to: game)
         try await library.disconnect()
         precondition(!library.connected)
         let executable = game.appending(path: "bin/Test.exe")

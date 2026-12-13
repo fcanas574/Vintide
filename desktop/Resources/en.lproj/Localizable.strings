@@ -321,3 +321,6 @@
 "Or choose a library or file" = "Or choose a library or file";
 "Resume" = "Resume";
 "Vintide checks Visual C++ in your game space. Follow any Microsoft prompts, then sign in to Epic Library." = "Vintide checks Visual C++ in your game space. Follow any Microsoft prompts, then sign in to Epic Library.";
+"Uninstall game…" = "Uninstall game…";
+"Uninstall game?" = "Uninstall game?";
+"The folder for %@ and any saves inside it will move to the Trash. You can reinstall the game from Epic Library." = "The folder for %@ and any saves inside it will move to the Trash. You can reinstall the game from Epic Library.";

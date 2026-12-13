@@ -321,3 +321,6 @@
 "Or choose a library or file" = "或選擇遊戲庫或檔案";
 "Resume" = "繼續下載";
 "Vintide checks Visual C++ in your game space. Follow any Microsoft prompts, then sign in to Epic Library." = "Vintide 會檢查遊戲空間中的 Visual C++。若出現 Microsoft 提示，請依照指示操作，然後登入 Epic 遊戲庫。";
+"Uninstall game…" = "解除安裝遊戲…";
+"Uninstall game?" = "要解除安裝遊戲嗎？";
+"The folder for %@ and any saves inside it will move to the Trash. You can reinstall the game from Epic Library." = "%@ 的檔案夾及其中的存檔將移到垃圾桶。你可以從 Epic 遊戲庫重新安裝遊戲。";

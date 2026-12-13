@@ -126,6 +126,50 @@ struct EpicLibrary: Sendable, Identifiable {
         return binary
     }
 
+    // Only Vintide-managed installations and interrupted downloads are removable.
+    func uninstall(_ id: String, trash: (URL) throws -> URL? = { path in
+        var destination: NSURL?
+        try FileManager.default.trashItem(at: path, resultingItemURL: &destination)
+        return destination as URL?
+    }) async throws {
+        let fm = FileManager.default
+        let root = prefix.deletingLastPathComponent()
+        let conflict = SetupError(localized("This game folder contains a link or a conflicting file."))
+        guard try EpicLibrary(root: root).profile.lastPathComponent == profile.lastPathComponent else { throw conflict }
+        try await SpaceEngine.requireIdle(Self.space, under: root)
+        let path = try folder(id)
+        let entries = try records()
+        let record = entries[id]
+        let partial = canResume(id)
+        if let record {
+            guard record.app_name == id, record.install_path == path.path,
+                  record.platform == "Windows", record.is_dlc != true else { throw conflict }
+        } else if !partial { throw conflict }
+        guard !entries.contains(where: { key, item in
+            key != id && item.is_dlc != true && item.install_path.caseInsensitiveCompare(path.path) == .orderedSame
+        }) else { throw conflict }
+
+        let marker = profile.appending(path: "tmp").appending(component: id + ".resume")
+        let backup = profile.appending(component: UUID().uuidString)
+        var trashed: URL?
+        if partial { try fm.moveItem(at: marker, to: backup) }
+        do {
+            if fm.fileExists(atPath: path.path) {
+                trashed = try trash(path)
+            }
+            if record != nil {
+                // The helper can report success on lock contention. Verify its record too.
+                _ = try await run(["-y", "uninstall", id, "--keep-files", "--skip-uninstaller"])
+                guard try records()[id] == nil else { throw conflict }
+            }
+        } catch {
+            if let trashed { try? fm.moveItem(at: trashed, to: path) }
+            if partial { try? fm.moveItem(at: backup, to: marker) }
+            throw error
+        }
+        if partial { try? fm.removeItem(at: backup) }
+    }
+
     func installArguments(_ id: String) throws -> [String] {
         let path = try folder(id)
         // Updates reuse the recorded path even when --base-path is supplied.

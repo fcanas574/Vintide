@@ -28,6 +28,7 @@ private actor AppIcons {
 struct AppTile: View {
     let app: LibraryApp
     let checkCompatibility: () -> Void
+    let remove: (() -> Void)?
     let launch: () -> Void
     @State private var icon: NSImage?
     @State private var hovering = false
@@ -66,6 +67,10 @@ struct AppTile: View {
             Button(app.launcher == nil ? localized("Open") : localized("Play"), action: launch)
             Button("Check compatibility…", action: checkCompatibility)
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([app.icon ?? app.file]) }
+            if let remove {
+                Divider()
+                Button(role: .destructive, action: remove) { Label("Uninstall game…", systemImage: "trash") }
+            }
         }
         .task(id: app.icon) {
             icon = nil

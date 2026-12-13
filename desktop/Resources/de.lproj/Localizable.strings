@@ -321,3 +321,6 @@
 "Or choose a library or file" = "Oder wähle eine Bibliothek oder Datei";
 "Resume" = "Fortsetzen";
 "Vintide checks Visual C++ in your game space. Follow any Microsoft prompts, then sign in to Epic Library." = "Vintide prüft, ob Visual C++ in deinem Spielbereich installiert ist. Folge gegebenenfalls den Anweisungen von Microsoft und melde dich dann in der Epic-Bibliothek an.";
+"Uninstall game…" = "Spiel deinstallieren…";
+"Uninstall game?" = "Spiel deinstallieren?";
+"The folder for %@ and any saves inside it will move to the Trash. You can reinstall the game from Epic Library." = "Der Ordner von %@ und alle darin gespeicherten Spielstände werden in den Papierkorb verschoben. Du kannst das Spiel über die Epic-Bibliothek erneut installieren.";

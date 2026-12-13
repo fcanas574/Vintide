@@ -54,7 +54,7 @@ import WebKit
         }
     }
 
-    private func readInstalled(_ library: EpicLibrary) {
+    func readInstalled(_ library: EpicLibrary) {
         installed = Dictionary(uniqueKeysWithValues: library.installed().compactMap { app in
             app.epicID.map { ($0, app) }
         })
@@ -81,6 +81,7 @@ struct EpicLibraryView: View {
     @ObservedObject var session: EpicSession
     let play: (LibraryApp) -> Void
     let check: (String) -> Void
+    let remove: (String, String) -> Void
     @State private var query = ""
     @State private var signingIn = false
     @State private var code = ""
@@ -135,7 +136,8 @@ struct EpicLibraryView: View {
                             EpicGameCard(game: game, installed: session.installed[game.id],
                                          resume: library.canResume(game.id), busy: session.task != nil,
                                          install: { session.install(game, in: library) },
-                                         play: play, check: { check(game.title) })
+                                         play: play, check: { check(game.title) },
+                                         remove: { remove(game.id, game.title) })
                         }
                     }.padding(.vertical, 4)
                 }
@@ -201,6 +203,7 @@ private struct EpicGameCard: View {
     let install: () -> Void
     let play: (LibraryApp) -> Void
     let check: () -> Void
+    let remove: () -> Void
 
     private var action: String {
         resume ? localized("Resume") : installed == nil ? localized("Install") : localized("Play")
@@ -233,15 +236,23 @@ private struct EpicGameCard: View {
                     Label(action, systemImage: installed == nil && !resume ? "arrow.down.circle" : "play.fill")
                 }.actionStyle(primary: true).disabled(busy)
                 Spacer()
-                Menu {
-                    if installed != nil { Button("Update", action: install).disabled(busy) }
-                    Button("Check compatibility…", action: check)
-                    if let installed {
-                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([installed.file]) }
-                    }
-                } label: { Image(systemName: "ellipsis.circle") }
+                Menu { actions } label: { Image(systemName: "ellipsis.circle") }
                 .menuStyle(.borderlessButton).fixedSize().accessibilityLabel(game.title)
             }
+        }.contextMenu { actions }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if installed != nil { Button("Update", action: install).disabled(busy) }
+        Button("Check compatibility…", action: check)
+        if let installed {
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([installed.file]) }
+        }
+        if installed != nil || resume {
+            Divider()
+            Button(role: .destructive, action: remove) {
+                Label("Uninstall game…", systemImage: "trash")
+            }.disabled(busy)
         }
     }
 }

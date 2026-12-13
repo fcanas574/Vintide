@@ -105,6 +105,11 @@ interrupted downloads and **Play** to start
 a game with the space’s engine and graphics settings. Some titles require
 additional services or a publisher’s launcher.
 
+To remove a game or an unfinished download, open **••• → Uninstall game…**
+on its Epic Library card. Confirm **Move to Trash** to move the game
+folder, including any saves stored inside it, to the Mac’s Trash. Your
+Epic account keeps the game, so you can install it again.
+
 Vintide downloads and verifies
 [Legendary 0.20.43](https://github.com/Heroic-Games-Launcher/legendary/releases/tag/0.20.43)
 as a background helper on first sign-in. Choose **Sign out** in Epic Library
