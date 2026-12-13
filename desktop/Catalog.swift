@@ -159,11 +159,11 @@ enum Launcher: String, CaseIterable, Identifiable {
         }
         let installer = try await download(package, name: rawValue)
         let previouslyInstalled = location(in: try await run(["apps", rawValue])) != nil
-        if self == .epic, !previouslyInstalled, let prepareMetal {
-            await progress(localized("Preparing Metal graphics for Epic…"))
+        if !previouslyInstalled, let prepareMetal {
+            await progress(localized("Preparing graphics for %@…", rawValue))
             do { try await prepareMetal() }
             catch {
-                throw InstallationIssue(self, localized("Couldn’t prepare graphics for Epic"),
+                throw InstallationIssue(self, localized("Couldn’t prepare graphics for %@", rawValue),
                     localized("Check your connection and try again. Your space and Microsoft setup are saved."), error: error)
             }
         }

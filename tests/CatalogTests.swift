@@ -53,7 +53,7 @@ struct CatalogTests {
                     return folder.appending(path: package.file)
                 }, prepareMetal: { precondition(!installedLauncher); prepared += 1 }, progress: { messages.append($0) })
             }
-            precondition(prepared == (item == .epic ? 1 : 0))
+            precondition(prepared == 1)
             precondition(messages.filter { $0.hasPrefix("Opening Visual C++") }.count == 2)
             precondition(!messages.contains { $0.hasPrefix("Follow") })
             precondition(downloads == ["VC_redist.x86.exe", "VC_redist.x64.exe", item.package.file, item.package.file])
@@ -143,6 +143,23 @@ struct CatalogTests {
         ]}
         """.utf8)
         let result = try decoder.decode(Compatibility.Details.self, from: response)
+        let votes = try decoder.decode(Compatibility.Details.self, from: Data("""
+        {"game":{"id":"1","name":"Test"},"reviews":[
+        {"id":"1","chipset":"M4","chipsetVariant":"BASE","performance":"GOOD","playMethod":"WINE","translationLayer":"DXVK"},
+        {"id":"2","chipset":"M5","chipsetVariant":"MAX","performance":"GOOD","playMethod":"WINE","translationLayer":"D3D_METAL"},
+        {"id":"3","chipset":"M5","chipsetVariant":"MAX","performance":"GOOD","playMethod":"WINE","translationLayer":"D3D_METAL"}]}
+        """.utf8))
+        func suggest(_ launcher: Launcher?, _ chip: String, _ layers: [GraphicsLayer] = GraphicsLayer.allCases) -> SetupPlan? {
+            SetupPlan.suggested(for: launcher, details: votes, chip: chip, engines: [.sikarugir, .stable], layers: layers)
+        }
+        precondition(suggest(.steam, "M4")?.graphics == .dxvk)
+        precondition(suggest(.steam, "M5 Max")?.graphics == .d3dMetal)
+        precondition(suggest(.steam, "M2")?.graphics == .d3dMetal)
+        precondition(suggest(.steam, "M5 Max", [.standard, .dxmt])?.graphics == .dxmt)
+        precondition(suggest(.epic, "M4")?.graphics == .dxmt)
+        precondition(suggest(nil, "M4")?.engine == .stable)
+        precondition(SetupPlan.suggested(for: .steam, details: votes, engines: []) == nil)
+        precondition(SetupPlan.suggested(for: .steam, details: votes, engines: [.stable])?.graphics == .standard)
         precondition(result.game.page.absoluteString == "https://macgamingdb.app/games/test")
         precondition(result.filtered(chip: "M4", method: "", layer: "DXMT").first?.fps == 49.5)
         precondition(result.filtered(chip: "M4 Max", method: "Native", layer: "").count == 1)
@@ -230,6 +247,17 @@ struct CatalogTests {
         let redist = folder.appending(path: "_CommonRedist/DirectX/Jun2010")
         try fm.createDirectory(at: redist, withIntermediateDirectories: true)
         try Data().write(to: space.appending(path: ".vintide"))
+        let second = root.appending(path: "Second")
+        try fm.createDirectory(at: second.appending(path: "drive_c"), withIntermediateDirectories: true)
+        try Data().write(to: second.appending(path: ".vintide"))
+        try SpaceEngine.save(.stable, for: "Test Space", under: root)
+        try SpaceEngine.save(.sikarugir, for: "Second", under: root)
+        precondition(SpaceEngine.choice("Test Space", under: root) == .stable)
+        try SpaceEngine.save(nil, for: "Test Space", under: root)
+        precondition(SpaceEngine.choice("Test Space", under: root) == nil)
+        precondition(SpaceEngine.choice("Second", under: root) == .sikarugir)
+        try Data("/tmp/arbitrary".utf8).write(to: space.appending(path: ".vintide-engine"))
+        precondition(SpaceEngine.choice("Test Space", under: root) == nil)
         let launch = ["run", "Test Space", "game.exe"]
         precondition(GraphicsStore.layer(for: launch, under: root) == .standard)
         try Data().write(to: space.appending(path: ".vintide-metal"))

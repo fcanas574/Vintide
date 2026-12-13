@@ -40,9 +40,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
-    <string>14</string>
+    <string>15</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.5.6</string>
+    <string>0.6.0</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
 </dict>

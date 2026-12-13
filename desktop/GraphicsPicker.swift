@@ -25,17 +25,12 @@ struct GraphicsPicker: View {
         if !layer.available { return localized("Unavailable") }
         if GraphicsStore.selected(space) == layer && GraphicsStore.ready(layer) { return localized("Current") }
         if GraphicsStore.ready(layer) { return localized("Ready") }
-        switch layer {
-        case .dxvk: return "3 MB"
-        case .dxmt: return "34 MB"
-        case .d3dMetal: return "239 MB"
-        case .standard: return localized("Built in")
-        }
+        return layer.downloadSize
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Graphics for \(space)").font(.title2.bold()).lineLimit(1)
+            Text(LocalizedStringKey("Graphics for \(space)")).font(.title2.bold()).lineLimit(1)
             Text("This applies to every game in the space. Fully quit the game and its launcher, then reopen them for the change to take effect.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 5) {

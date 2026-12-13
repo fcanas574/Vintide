@@ -21,7 +21,7 @@ private struct Rating: View {
     }
 }
 
-private struct GameCover: View {
+struct GameCover: View {
     let game: Compatibility.Game
     var body: some View {
         Rectangle().fill(.teal.opacity(0.09)).aspectRatio(2.14, contentMode: .fit)

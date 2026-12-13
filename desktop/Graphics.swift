@@ -14,6 +14,14 @@ enum GraphicsLayer: String, CaseIterable, Identifiable {
         case .dxvk: return localized("DirectX 10 and 11 via Vulkan for 32-bit and 64-bit games.")
         }
     }
+    var downloadSize: String {
+        switch self {
+        case .dxvk: return "3 MB"
+        case .dxmt: return "34 MB"
+        case .d3dMetal: return "239 MB"
+        case .standard: return localized("Built in")
+        }
+    }
     var available: Bool {
         if self == .standard || self == .dxvk { return true }
         guard #available(macOS 15, *) else { return false }
@@ -97,6 +105,11 @@ enum GraphicsStore {
 
     static func set(_ mode: GraphicsLayer, for name: String, under root: URL = SpaceStorage.root, report: Engine.Report? = nil) async throws {
         let folder = try SpaceStorage.checkedSpace(name, under: root)
+        try await prepareDownload(mode, report: report)
+        try Data(mode.rawValue.utf8).write(to: folder.appending(path: ".vintide-graphics"), options: .atomic)
+    }
+
+    static func prepareDownload(_ mode: GraphicsLayer, report: Engine.Report? = nil) async throws {
         guard mode.available else { throw SetupError(localized("This graphics option isn’t supported on this Mac.")) }
         if !ready(mode) {
             switch mode {
@@ -107,7 +120,6 @@ enum GraphicsStore {
         }
         try Task.checkCancellation()
         guard ready(mode) else { throw SetupError(localized("The graphics files are incomplete.")) }
-        try Data(mode.rawValue.utf8).write(to: folder.appending(path: ".vintide-graphics"), options: .atomic)
     }
 
     static func prepareLayer(_ mode: GraphicsLayer, archive local: URL? = nil, report: Engine.Report? = nil) async throws {
