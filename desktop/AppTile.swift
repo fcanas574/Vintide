@@ -49,7 +49,7 @@ struct AppTile: View {
                 .padding(.bottom, 6)
                 Text(app.title).font(.headline).lineLimit(2).multilineTextAlignment(.center)
                 if let launcher = app.service {
-                    Label(LocalizedStringKey("Play via \(launcher)"), systemImage: "play.fill")
+                    Label(localized("Play via %@", launcher), systemImage: "play.fill")
                         .font(.caption).foregroundStyle(hovering ? Color.accentColor : .secondary)
                 }
             }
@@ -61,9 +61,9 @@ struct AppTile: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.14), value: hovering)
-        .help(LocalizedStringKey(app.service.map { "Play \(app.title) through \($0)" } ?? "Open \(app.title)"))
+        .help(app.service.map { localized("Play %@ through %@", app.title, $0) } ?? localized("Open %@", app.title))
         .contextMenu {
-            Button(LocalizedStringKey(app.launcher == nil ? "Open" : "Play"), action: launch)
+            Button(app.launcher == nil ? localized("Open") : localized("Play"), action: launch)
             Button("Check compatibility…", action: checkCompatibility)
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([app.icon ?? app.file]) }
         }

@@ -33,7 +33,7 @@ struct Welcome: View {
             HStack(spacing: 12) {
                 if step != .search {
                     Button { back() } label: { Image(systemName: "chevron.left") }
-                        .actionStyle().accessibilityLabel("Back")
+                    .actionStyle().accessibilityLabel(localized("Back"))
                 }
                 if let game {
                     GameCover(game: game).frame(width: 90)
@@ -98,7 +98,7 @@ struct Welcome: View {
                 TextField("Search games on MacGamingDB", text: $query).textFieldStyle(.plain)
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain).accessibilityLabel("Clear search")
+                        .buttonStyle(.plain).accessibilityLabel(localized("Clear search"))
                 }
             }.padding(12).floatingBar()
             ScrollView {
@@ -153,14 +153,14 @@ struct Welcome: View {
                     reviewPlan()
                 }
             } label: { shortcut("Windows file…", icon: "folder") }
-            .help(LocalizedStringKey("Open an EXE, MSI or Windows shortcut"))
+            .help(localized("Open an EXE, MSI or Windows shortcut"))
         }.buttonStyle(.plain)
     }
 
     private func shortcut(_ title: String, icon: String) -> some View {
         HStack {
             Image(systemName: icon)
-            Text(LocalizedStringKey(title))
+            Text(localized(title))
         }.font(.body.weight(.medium))
             .foregroundStyle(scheme == .dark ? Color.white : Color.black).frame(maxWidth: .infinity).padding(.vertical, 10)
             .background(.teal.opacity(0.1), in: Capsule()).floatingBar().contentShape(Capsule())
@@ -175,8 +175,8 @@ struct Welcome: View {
                 } else if checking && details == nil {
                     Text("Checking community reports…")
                 } else {
-                    Label(LocalizedStringKey(details == nil ? "Reports unavailable. Compatibility is unknown." :
-                            "No playable Wine reports found. This game may not run."), systemImage: "questionmark.circle")
+                    Label(details == nil ? localized("Reports unavailable. Compatibility is unknown.") :
+                            localized("No playable Wine reports found. This game may not run."), systemImage: "questionmark.circle")
                 }
                 if checking && details != nil {
                     Text("Checking Steam for a Mac edition…").foregroundStyle(.secondary)
@@ -194,22 +194,24 @@ struct Welcome: View {
     }
 
     private var ownership: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("Where do you own it?").font(.title.bold())
-            evidence
-            Text("Choose your Windows library or an installer you already have.").foregroundStyle(.secondary)
-            choices
-            Divider()
-            Button { step = .stores } label: {
-                Label("I haven’t bought it yet", systemImage: "bag")
-            }.actionStyle(primary: true).controlSize(.large)
-            Text("Compare store listings and check for a Mac version.").foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Where do you own it?").font(.title.bold())
+                evidence
+                Text("Choose your Windows library or an installer you already have.").foregroundStyle(.secondary)
+                choices
+                Divider()
+                Button { step = .stores } label: {
+                    Label("I haven’t bought it yet", systemImage: "bag")
+                }.actionStyle(primary: true).controlSize(.large)
+                Text("Compare store listings and check for a Mac version.").foregroundStyle(.secondary)
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private var review: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(LocalizedStringKey(launcher.map { "Set up \($0.rawValue)" } ?? file?.lastPathComponent ?? "Windows app"))
+            Text(launcher.map { localized("Set up %@", $0.rawValue) } ?? file?.lastPathComponent ?? localized("Windows app"))
                 .font(.title.bold()).lineLimit(1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -224,13 +226,13 @@ struct Welcome: View {
                             Text(localized("%@ · %@ · %@", plan.engine.rawValue, plan.graphics.rawValue,
                                 plan.engine.installed ? localized("Engine installed") : localized("%@ engine download", plan.engine.size)))
                             if launcher == .epic {
-                                Text(LocalizedStringKey(plan.engine == .stable ? "Wine 11 is an experimental option for Epic download errors." :
-                                    "If a download fails with DP-07, try Wine Stable in the Epic space. Steam keeps its settings."))
+                                Text(plan.engine == .stable ? localized("Wine 11 is an experimental option for Epic download errors.") :
+                                    localized("If a download fails with DP-07, try Wine Stable in the Epic space. Steam keeps its settings."))
                             } else if file != nil {
                                 Text("We’ll check for nearby dependencies before opening your file in a new space.")
                             } else {
-                                Text(LocalizedStringKey(game == nil ? "A starting point for Windows games. You can change these settings in the Steam space." :
-                                    "We prioritize playable Wine reports for your chip when available. Results vary by game."))
+                                Text(game == nil ? localized("A starting point for Windows games. You can change these settings in the Steam space.") :
+                                    localized("We prioritize playable Wine reports for your chip when available. Results vary by game."))
                             }
                             DisclosureGroup("Customize", isExpanded: $advanced) {
                                 Picker("Engine", selection: Binding(get: { plan.engine }, set: { value in
@@ -248,7 +250,7 @@ struct Welcome: View {
                                 }
                             }
                             if !GraphicsStore.ready(plan.graphics) {
-                                Text(LocalizedStringKey("Graphics download · \(plan.graphics.downloadSize)")).font(.caption)
+                                Text(localized("Graphics download · %@", plan.graphics.downloadSize)).font(.caption)
                             }
                             if plan.graphics == .d3dMetal {
                                 Link("Review Apple’s Game Porting Toolkit license ↗", destination: URL(string: "https://github.com/user-attachments/files/23971305/License.pdf")!)
@@ -268,7 +270,7 @@ struct Welcome: View {
                 Button {
                     start(plan, launcher, file, game)
                 } label: {
-                    Text(LocalizedStringKey(launcher == nil ? "Create space and open file" : "Start setup"))
+                    Text(launcher == nil ? localized("Create space and open file") : localized("Start setup"))
                         .fontWeight(.semibold).padding(.horizontal, 12)
                 }.actionStyle(primary: true).controlSize(.large)
             }

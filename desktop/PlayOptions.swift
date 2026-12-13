@@ -82,10 +82,10 @@ struct PlayOptions: View {
                         Text("Try the Windows edition in Vintide").foregroundStyle(.secondary)
                         HStack {
                             if stores.steam != nil {
-                                Button(LocalizedStringKey(installed.contains(.steam) ? "View Steam space" : "Set up Steam…")) { choose(.steam) }.buttonStyle(.bordered).foregroundStyle(.primary)
+                                Button(installed.contains(.steam) ? localized("View Steam space") : localized("Set up Steam…")) { choose(.steam) }.buttonStyle(.bordered).foregroundStyle(.primary)
                             }
                             if stores.epic != nil {
-                                Button(LocalizedStringKey(installed.contains(.epic) ? "View Epic space" : "Set up Epic…")) { choose(.epic) }.buttonStyle(.bordered).foregroundStyle(.primary)
+                                Button(installed.contains(.epic) ? localized("View Epic space") : localized("Set up Epic…")) { choose(.epic) }.buttonStyle(.bordered).foregroundStyle(.primary)
                             }
                         }
                     }

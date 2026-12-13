@@ -124,7 +124,7 @@ struct Library: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 14) {
                     Divider()
-                    Text("Vintide " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""))
+                    Text("Vintide \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
                         .font(.caption).foregroundStyle(.secondary)
                     newBottle.keyboardShortcut("n")
                     Menu {
@@ -381,21 +381,21 @@ struct Library: View {
             if let logo = Bundle.main.image(forResource: "logo.svg") {
                 Image(nsImage: logo).resizable().frame(width: 76, height: 76)
             }
-            Text(LocalizedStringKey(engineSpace.map { "Engine for \($0)" } ?? "Default engine")).font(.largeTitle.bold())
+            Text(engineSpace.map { localized("Engine for %@", $0) } ?? localized("Default engine")).font(.largeTitle.bold())
             if Engine.available.isEmpty {
                 Text("This Mac needs an Apple silicon engine. Both download options require Rosetta, which is no longer generally available. You can still browse your library or choose a compatible local Wine build.")
             } else {
-                Text(LocalizedStringKey(engineSpace == nil
-                     ? "Applies to spaces that use the default. Spaces with their own engine keep it."
-                     : "Quit this space’s apps first. Changing engines can update its Windows settings. Other spaces keep their settings."))
+                Text(engineSpace == nil
+                     ? localized("Applies to spaces that use the default. Spaces with their own engine keep it.")
+                     : localized("Quit this space’s apps first. Changing engines can update its Windows settings. Other spaces keep their settings."))
                 if Engine.available.count > 1 {
                     Picker("Engine", selection: $engine) {
                         ForEach(Engine.available) { option in Text(option.rawValue).tag(option) }
                     }.pickerStyle(.segmented).labelsHidden().disabled(activity != nil)
                 }
                 VStack(spacing: 5) {
-                    Text(LocalizedStringKey(engine == .sikarugir ? "Wine 10 for games" : "Wine 11 for everyday apps")).font(.headline)
-                    Text(LocalizedStringKey(engine.installed ? "Already on this Mac" : "\(engine.rawValue) · \(engine.size) download"))
+                    Text(engine == .sikarugir ? localized("Wine 10 for games") : localized("Wine 11 for everyday apps")).font(.headline)
+                    Text(engine.installed ? localized("Already on this Mac") : localized("%@ · %@ download", engine.rawValue, engine.size))
                     #if arch(arm64)
                     Text("Requires Rosetta on Apple silicon.").font(.caption)
                     #endif
@@ -411,7 +411,7 @@ struct Library: View {
                 Button("Cancel") { setupTask?.cancel() }.actionStyle()
             } else {
                 if !Engine.available.isEmpty {
-                    Button(LocalizedStringKey(engine.installed ? "Use \(engine.rawValue)" : "Install \(engine.rawValue)")) {
+                    Button(engine.installed ? localized("Use %@", engine.rawValue) : localized("Install %@", engine.rawValue)) {
                         configureWine(nil)
                     }.actionStyle(primary: true).controlSize(.large).keyboardShortcut(.defaultAction)
                 }
@@ -424,7 +424,7 @@ struct Library: View {
                             }.actionStyle()
                         }
                     } else { Button("Choose local Wine…") { chooseWine() }.actionStyle() }
-                    Button(LocalizedStringKey(bottles.isEmpty ? "Browse first" : "Cancel")) { setup = false }.actionStyle()
+                    Button(bottles.isEmpty ? localized("Browse first") : localized("Cancel")) { setup = false }.actionStyle()
                 }
             }
         }.multilineTextAlignment(.center).padding(34).frame(width: 480)
@@ -434,7 +434,8 @@ struct Library: View {
     private func configureWine(_ candidate: String?) {
         setup = true
         setupMessage = ""
-        activity = candidate == nil && !engine.installed ? "Downloading and checking \(engine.rawValue)…" : "Checking Wine…"
+        activity = candidate == nil && !engine.installed
+            ? localized("Downloading and checking %@…", engine.rawValue) : localized("Checking Wine…")
         setupTask = Task {
             defer { activity = nil; setupTask = nil; download = nil }
             do {
@@ -514,7 +515,7 @@ struct Library: View {
                 let window = setup.find(excluding: existing)
                 if window != installerWindow {
                     installerWindow = window
-                    activity = window == nil ? opening : "Follow the \(setup.title) setup window."
+                    activity = window == nil ? opening : localized("Follow the %@ setup window.", setup.title)
                 }
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
@@ -569,7 +570,7 @@ struct Library: View {
         } catch {
             await reload()
             setup = false
-            issue = error as? InstallationIssue ?? InstallationIssue(item, "Couldn’t check \(item.rawValue)",
+            issue = error as? InstallationIssue ?? InstallationIssue(item, localized("Couldn’t check %@", item.rawValue),
                 "Check the space in your library before trying again.", error: error)
         }
     }
@@ -704,7 +705,7 @@ struct Library: View {
             Button { showSetup(space: bottle) } label: {
                 HStack {
                     Label("Engine", systemImage: "gearshape")
-                Text(LocalizedStringKey(SpaceEngine.choice(bottle).map { "Engine: \($0.rawValue)" } ?? "Default · \(engineName)")).fontWeight(.semibold)
+                Text(SpaceEngine.choice(bottle).map { localized("Engine: %@", $0.rawValue) } ?? localized("Default · %@", engineName)).fontWeight(.semibold)
                     Image(systemName: "chevron.down").font(.caption)
                 }
             }.actionStyle().disabled(activity != nil || running > 0)
@@ -726,7 +727,7 @@ struct Library: View {
                 }.padding(14).background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
             }
             HStack(spacing: 10) {
-                Text(LocalizedStringKey(showAllFiles ? "All files" : "Apps & Games")).font(.title3.bold())
+                Text(showAllFiles ? localized("All files") : localized("Apps & Games")).font(.title3.bold())
                 Text("\(matches.count)").foregroundStyle(.secondary).monospacedDigit()
                 Spacer()
                 HStack {
@@ -744,7 +745,7 @@ struct Library: View {
             if scanning {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if matches.isEmpty {
-                Text(LocalizedStringKey(visible.isEmpty ? "Use Open File to open a Windows installer or application." : "No matching apps."))
+                Text(visible.isEmpty ? localized("Use Open File to open a Windows installer or application.") : localized("No matching apps."))
                     .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {

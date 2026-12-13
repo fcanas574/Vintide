@@ -30,7 +30,7 @@ struct GraphicsPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(LocalizedStringKey("Graphics for \(space)")).font(.title2.bold()).lineLimit(1)
+            Text(localized("Graphics for %@", space)).font(.title2.bold()).lineLimit(1)
             Text("This applies to every game in the space. Fully quit the game and its launcher, then reopen them for the change to take effect.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 5) {
@@ -68,7 +68,7 @@ struct GraphicsPicker: View {
                 Button("Cancel") { operation?.cancel(); transfer?.cancel(); dismiss() }
                     .keyboardShortcut(.cancelAction).actionStyle()
                 Spacer()
-                Button(LocalizedStringKey(GraphicsStore.ready(selection) ? "Apply" : "Download & Apply")) { apply() }
+                Button(GraphicsStore.ready(selection) ? localized("Apply") : localized("Download & Apply")) { apply() }
                     .actionStyle(primary: true).keyboardShortcut(.defaultAction)
                     .disabled(operation != nil || !selection.available ||
                               (GraphicsStore.selected(space) == selection && GraphicsStore.ready(selection)))

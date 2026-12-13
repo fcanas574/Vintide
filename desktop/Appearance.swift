@@ -42,7 +42,7 @@ struct LauncherTile: View {
                     Button("Reinstall", action: install).actionStyle()
                 } else {
                     Button(action: install) {
-                        Label(LocalizedStringKey(existing ? "Continue setup" : "Install"), systemImage: "arrow.down.circle").padding(.horizontal, 5)
+                        Label(existing ? localized("Continue setup") : localized("Install"), systemImage: "arrow.down.circle").padding(.horizontal, 5)
                     }.actionStyle()
                 }
             }.controlSize(.large).padding(.top, 5)
