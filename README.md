@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.6.0-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.6.1-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -91,9 +91,20 @@ Vintide verifies each download before installing it locally. Review
 before using D3DMetal. The CLI uses the Wine executable and environment you provide.
 
 Existing Metal spaces keep DXMT. Vintide also prepares DXMT for new Epic
-installations on supported Macs. If Epic reports DP-07 while downloading
-games on Sikarugir 10.0 r8, you can try Wine Stable 11 after quitting
-Epic and its games. Open **Engine** in the Epic space to change it independently. This workaround is experimental. The graphics picker is available only with Sikarugir.
+installations on supported Macs.
+
+### Epic Games Launcher
+
+Start with **Sikarugir + DXMT**. If you see a DP-07 download error, fully
+quit Epic (including the tray icon) and its games. In the Epic space, choose
+**Engine → Wine 11 + DXVK**, then reopen the launcher. You can switch back
+with the same menu. Steam and your default Wine installation stay unchanged.
+
+This experimental option pairs a private copy of Wine Stable 11 with the
+64-bit Direct3D 10 and 11 components from [DXVK for macOS](https://github.com/Gcenx/DXVK-macOS).
+On an M5, the stock engine failed to create Epic’s Direct3D device. The
+combined build initialized Direct3D 11 and rendered the updater. A full game
+download and the effect on DP-07 still need verification.
 
 ### Opening other Windows apps
 

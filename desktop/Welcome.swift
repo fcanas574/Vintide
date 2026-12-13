@@ -6,6 +6,7 @@ struct Welcome: View {
     let spaces: [String]
     let installed: Set<Launcher>
     let initial: Launcher?
+    let repairEpic: Bool
     let initialFile: URL?
     let browse: () -> Void
     let manual: () -> Void
@@ -216,15 +217,20 @@ struct Welcome: View {
                     evidence
                     if Engine.available.isEmpty {
                         Text("These downloads require Rosetta. Choose a compatible local engine or browse first.")
-                    } else if existing {
+                    } else if existing && !(launcher == .epic && repairEpic) {
                         Text("Continue with the settings saved in this space. You can change them from your library.")
                     } else {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(customized ? "Your settings" : "Suggested for this Mac").font(.headline)
-                            Text([plan.engine.rawValue, plan.graphics.rawValue, plan.engine.installed ? "Engine installed" : plan.engine.size + " engine download"].joined(separator: "  ·  "))
+                            let renderer = plan.engine == .wineDXVK ? "" : "  ·  " + plan.graphics.rawValue
+                            Text(plan.engine.rawValue + renderer + "  ·  " + (plan.engine.installed ? "Engine installed" : plan.engine.size + " engine download"))
                             if launcher == .epic {
-                                Text(plan.engine == .stable ? "Wine 11 is an experimental option for Epic download errors." :
-                                    "If a download fails with DP-07, try Wine Stable in the Epic space. Steam keeps its settings.")
+                                if plan.engine == .wineDXVK {
+                                    Text("Experimental. The launcher can render with DXVK. Game installs are still being tested.")
+                                } else {
+                                    Text(plan.graphics == .standard ? "Choose DXMT for Epic to start." :
+                                        "If Epic blocks a download with DP-07, try Wine 11 + DXVK in this space.")
+                                }
                             } else if file != nil {
                                 Text("We’ll check for nearby dependencies before opening your file in a new space.")
                             } else {
@@ -235,10 +241,11 @@ struct Welcome: View {
                                 Picker("Engine", selection: Binding(get: { plan.engine }, set: { value in
                                     customized = true
                                     plan.engine = value
-                                    plan.graphics = value == .stable ? .standard :
-                                        SetupPlan.suggested(for: launcher, details: details)?.graphics ?? .standard
+                                    if value == .wineDXVK { plan.graphics = .dxvk }
+                                    else if value == .stable { plan.graphics = .standard }
+                                    else { plan.graphics = SetupPlan.suggested(for: launcher, details: details)?.graphics ?? .standard }
                                 })) {
-                                    ForEach(Engine.available) { Text($0.rawValue).tag($0) }
+                                    ForEach(Engine.options(for: launcher?.rawValue)) { Text($0.rawValue).tag($0) }
                                 }
                                 if plan.engine == .sikarugir {
                                     Picker("Graphics", selection: Binding(get: { plan.graphics }, set: { customized = true; plan.graphics = $0 })) {
@@ -246,7 +253,7 @@ struct Welcome: View {
                                     }
                                 }
                             }
-                            if !GraphicsStore.ready(plan.graphics) {
+                            if plan.engine == .sikarugir && !GraphicsStore.ready(plan.graphics) {
                                 Text("Graphics download · " + plan.graphics.downloadSize).font(.caption)
                             }
                             if plan.graphics == .d3dMetal {
@@ -270,6 +277,8 @@ struct Welcome: View {
                     Text(launcher == nil ? "Create space and open file" : "Start setup")
                         .fontWeight(.semibold).padding(.horizontal, 12)
                 }.actionStyle(primary: true).controlSize(.large)
+                    .disabled((!existing || repairEpic) && launcher == .epic && SetupPlan.needsEpicRepair(
+                        space: Launcher.epic.rawValue, path: plan.engine.path, layer: plan.graphics))
             }
         }
     }

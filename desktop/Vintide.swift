@@ -151,7 +151,7 @@ struct Library: View {
                     if installedLaunchers[launcher] != nil {
                         selected = launcher.rawValue
                     } else if activity == nil {
-                        pending = launcher
+                        requestInstall(launcher)
                     } else {
                         notice = "Finish the current setup before installing another launcher."
                     }
@@ -266,7 +266,7 @@ struct Library: View {
             Group {
                 if guided {
                     Welcome(spaces: bottles, installed: Set(installedLaunchers.keys), initial: firstLauncher,
-                            initialFile: firstFile, browse: { setup = false },
+                            repairEpic: needsEpicRepair, initialFile: firstFile, browse: { setup = false },
                             manual: { incomingFile = firstFile; showSetup() },
                             viewSpace: { selected = $0; setup = false }, start: beginGuided)
                         .id(firstFile)
@@ -302,10 +302,7 @@ struct Library: View {
                 : "Follow the installer prompts and keep the default folder."
             let graphics = useEpicMetal(item) && installedLaunchers[item] == nil
                 ? " Vintide will set up DXMT graphics for Epic." : ""
-            let downloadTip = item == .epic && path(for: item.rawValue) == Engine.sikarugir.path
-                ? "\n\nIf Epic shows DP-07 when downloading games with Sikarugir 10.0 r8, try a compatible Wine 11 engine. Quit Epic and its games, then choose Engine → Wine Stable in the Epic space."
-                : ""
-            Text("\(action) space for \(item.rawValue). \(instructions)\(graphics)\(downloadTip)")
+            Text("\(action) space for \(item.rawValue). \(instructions)\(graphics)")
         }
         .onChange(of: selected) { _ in
             query = ""
@@ -372,7 +369,10 @@ struct Library: View {
         guided = false
         engineSpace = space
         setupMessage = ""
-        engine = Engine.available.first(where: { $0.path == (space.map(path(for:)) ?? wine) }) ?? Engine.available.first ?? .stable
+        let options = Engine.options(for: space)
+        let current = space.map(path(for:)) ?? wine
+        engine = options.first(where: { $0.path == current }) ?? options.first ?? .stable
+        if current == Engine.stable.path && options.contains(.wineDXVK) { engine = .wineDXVK }
         setup = true
     }
 
@@ -390,11 +390,20 @@ struct Library: View {
                      : "Quit this space’s apps first. Changing engines can update its Windows settings. Other spaces keep their settings.")
                 if Engine.available.count > 1 {
                     Picker("Engine", selection: $engine) {
-                        ForEach(Engine.available) { option in Text(option.rawValue).tag(option) }
+                        ForEach(Engine.options(for: engineSpace)) { option in Text(option.rawValue).tag(option) }
                     }.pickerStyle(.segmented).labelsHidden().disabled(activity != nil)
                 }
+                if engineSpace == Launcher.epic.rawValue {
+                    if engine == .wineDXVK {
+                        Text("Experimental for Epic downloads. Vintide prepares a separate copy of Wine with DirectX 11 graphics. Game installs are unverified.")
+                    } else if GraphicsLayer.dxmt.available && GraphicsStore.selected(Launcher.epic.rawValue) == .standard {
+                        Text("Vintide will set up DXMT so Epic can use DirectX 11.")
+                    }
+                }
                 VStack(spacing: 5) {
-                    Text(engine == .sikarugir ? "Wine 10 for games" : "Wine 11 for everyday apps").font(.headline)
+                    if engine != .wineDXVK {
+                        Text(engine == .sikarugir ? "Wine 10 for games" : "Wine 11 for everyday apps").font(.headline)
+                    }
                     Text(engine.installed ? "Already on this Mac" : "\(engine.rawValue) · \(engine.size) download")
                     #if arch(arm64)
                     Text("Requires Rosetta on Apple silicon.").font(.caption)
@@ -417,7 +426,8 @@ struct Library: View {
                 }
                 HStack {
                     if let space = engineSpace {
-                        if engineReady && SpaceEngine.choice(space) != nil {
+                        if engineReady && SpaceEngine.choice(space) != nil &&
+                            !(space == Launcher.epic.rawValue && wine == Engine.stable.path) {
                             Button("Use default") {
                                 do { try SpaceEngine.save(nil, for: space); revision += 1; setup = false }
                                 catch { setupMessage = error.localizedDescription }
@@ -452,10 +462,15 @@ struct Library: View {
                 _ = try await execute(["doctor"], wine: path)
                 try Task.checkCancellation()
                 if let space = engineSpace {
+                    if space == Launcher.epic.rawValue && engine == .sikarugir &&
+                       GraphicsLayer.dxmt.available && GraphicsStore.selected(space) == .standard {
+                        activity = "Preparing DXMT for Epic…"
+                        try await GraphicsStore.set(.dxmt, for: space)
+                    }
                     try SpaceEngine.save(engine, for: space)
                     revision += 1
                 } else { wine = path }
-                if !engineReady && wine.isEmpty { wine = path }
+                if !engineReady && wine.isEmpty { wine = engine == .wineDXVK ? Engine.stable.path : path }
                 engineReady = true
                 setup = false
             } catch { setupMessage = Task.isCancelled ? "" : error.localizedDescription }
@@ -478,7 +493,7 @@ struct Library: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 225), spacing: 16)], spacing: 16) {
                     ForEach(results) { item in
                         LauncherTile(item: item, existing: bottles.contains(item.rawValue), installed: installedLaunchers[item] != nil,
-                                     install: { pending = item }, view: {
+                                     install: { requestInstall(item) }, view: {
                                          selected = item.rawValue
                                          if let app = installedLaunchers[item] { launch(item.rawValue, app) }
                                      })
@@ -526,6 +541,17 @@ struct Library: View {
         return try await execute(args, wine: wine)
     }
 
+    private var needsEpicRepair: Bool {
+        let name = Launcher.epic.rawValue
+        return SetupPlan.needsEpicRepair(space: name, path: path(for: name), layer: GraphicsStore.selected(name))
+    }
+
+    private func requestInstall(_ item: Launcher) {
+        if item == .epic && needsEpicRepair && installedLaunchers[item] == nil {
+            welcome(item)
+        } else { pending = item }
+    }
+
     private func useEpicMetal(_ item: Launcher) -> Bool {
         guard #available(macOS 15, *), item == .epic, path(for: item.rawValue) == Engine.sikarugir.path else { return false }
         if let folder = try? SpaceStorage.checkedSpace(item.rawValue),
@@ -553,7 +579,7 @@ struct Library: View {
         installingLauncher = true
         defer { installingLauncher = false }
         do {
-            let graphics = plan?.graphics ?? (useEpicMetal(item) ? .dxmt : .standard)
+            let graphics: GraphicsLayer = wine == Engine.sikarugir.path ? (plan?.graphics ?? (useEpicMetal(item) ? .dxmt : .standard)) : .standard
             let prepare: (() async throws -> Void)? = graphics == .standard ? nil
                 : { try await GraphicsStore.set(graphics, for: item.rawValue) }
             try await item.install(run: { args in
@@ -605,9 +631,10 @@ struct Library: View {
         setupTask = Task { @MainActor in
             defer { activity = nil; setupTask = nil; download = nil }
             let existing = launcher.map { bottles.contains($0.rawValue) } ?? false
+            let repair = existing && launcher == .epic && needsEpicRepair
             do {
                 let chosen: String
-                if existing, let launcher {
+                if existing, let launcher, !repair {
                     chosen = path(for: launcher.rawValue)
                 } else {
                     let report: Engine.Report = { label, task in
@@ -619,7 +646,7 @@ struct Library: View {
                     }
                     chosen = try await plan.engine.install(report: report)
                     try Task.checkCancellation()
-                    if plan.graphics != .standard {
+                    if plan.engine == .sikarugir && plan.graphics != .standard {
                         try await GraphicsStore.prepareDownload(plan.graphics, report: report)
                     }
                 }
@@ -627,9 +654,14 @@ struct Library: View {
                 activity = "Checking your setup…"
                 _ = try await execute(["doctor"], wine: chosen)
                 try Task.checkCancellation()
-                if !engineReady && wine.isEmpty && !existing { wine = chosen }
+                if !engineReady && wine.isEmpty && !existing { wine = plan.engine == .wineDXVK ? Engine.stable.path : chosen }
                 engineReady = true
                 if let launcher {
+                    if repair {
+                        if plan.engine == .sikarugir { try await GraphicsStore.set(plan.graphics, for: launcher.rawValue) }
+                        try SpaceEngine.save(plan.engine, for: launcher.rawValue)
+                        revision += 1
+                    }
                     await installLauncher(launcher, wine: chosen, plan: existing ? nil : plan)
                 } else if let file {
                     var space = "Windows Apps"
@@ -716,6 +748,12 @@ struct Library: View {
                         Image(systemName: "chevron.down").font(.caption)
                     }
                 }.actionStyle().help("Choose graphics for this space")
+            }
+            if bottle == Launcher.epic.rawValue && (needsEpicRepair || path(for: bottle) == Engine.sikarugir.path) {
+                Button(needsEpicRepair ? "Set up DirectX 11 for Epic…" : "Download error DP-07? Try Wine 11 + DXVK…") {
+                    showSetup(space: bottle)
+                    if Engine.available.contains(.stable) { engine = .wineDXVK }
+                }.actionStyle().disabled(running > 0 || Engine.available.isEmpty)
             }
             if let item = Launcher(rawValue: bottle), installedLaunchers[item] == nil && !scanning {
                 HStack {
@@ -807,6 +845,12 @@ struct Library: View {
     private func runApp(_ request: LaunchRequest, with installers: [NearbyInstaller], game: LibraryApp? = nil) {
         let bottle = request.space
         let wine = path(for: bottle)
+        let openingEpic = request.app.lastPathComponent.lowercased() == Launcher.epic.executable || game?.launcher == .epic
+        if openingEpic && bottle == Launcher.epic.rawValue && needsEpicRepair {
+            if running == 0 { showSetup(space: bottle) }
+            else { notice = "Quit Epic and its games before changing the engine." }
+            return
+        }
         running += 1
         Task {
             defer { running -= 1 }
@@ -826,7 +870,9 @@ struct Library: View {
                 if Launcher(rawValue: bottle) != nil { await reload() }
                 else if selected == bottle { revision += 1 }
             } catch {
-                if let game, let service = game.service {
+                if openingEpic && game == nil {
+                    notice = "Epic couldn’t open. Quit Epic and check Engine and Graphics in the Epic space. On supported Macs, use Sikarugir with DXMT."
+                } else if let game, let service = game.service {
                     notice = "Couldn’t start \(game.title) through \(service). Open \(service) in this space, sign in and try launching the game from its library."
                 } else { notice = error.localizedDescription }
             }
