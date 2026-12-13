@@ -11,6 +11,33 @@ enum SpaceEngine {
         return Engine(rawValue: value)
     }
 
+    // Epic can relaunch itself after an update and outlive its parent command.
+    // Wait only on this prefix. The timeout stops the waiter, never the server.
+    static func requireIdle(_ space: String, under root: URL = SpaceStorage.root) async throws {
+        let folder = try SpaceStorage.checkedSpace(space, under: root)
+        guard let probe = Engine.allCases.first(where: { $0.installed }) else { return }
+        let waiter = Process()
+        waiter.executableURL = URL(filePath: probe.path).deletingLastPathComponent().appending(path: "wineserver")
+        waiter.arguments = ["-w"]
+        var env = ProcessInfo.processInfo.environment
+        env["WINEPREFIX"] = folder.path
+        if probe == .sikarugir { env["DYLD_LIBRARY_PATH"] = Engine.libraries(in: probe.directory) }
+        waiter.environment = env
+        waiter.standardOutput = FileHandle.nullDevice
+        waiter.standardError = FileHandle.nullDevice
+        try waiter.run()
+        defer { if waiter.isRunning { waiter.terminate() } }
+        for _ in 0..<20 where waiter.isRunning {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        guard !waiter.isRunning else {
+            throw SetupError("Quit \(space) and its apps before switching engines. If the launcher is still in the menu bar, choose Exit there and try again.")
+        }
+        guard waiter.terminationStatus == 0 else {
+            throw SetupError("Couldn’t check whether \(space) is still running. Its settings haven’t changed.")
+        }
+    }
+
     static func save(_ engine: Engine?, for space: String, under root: URL = SpaceStorage.root) throws {
         let file = try SpaceStorage.checkedSpace(space, under: root).appending(path: ".vintide-engine")
         try Data((engine?.rawValue ?? "").utf8).write(to: file, options: .atomic)
