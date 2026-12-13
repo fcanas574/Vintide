@@ -91,7 +91,7 @@ enum Engine: String, CaseIterable, Identifiable {
 
     func install(report: @escaping Report) async throws -> String {
         let files = FileManager.default
-        guard Self.available.contains(self == .wineDXVK ? .stable : self) else { throw Failure("This engine needs a different macOS version.") }
+        guard Self.available.contains(self == .wineDXVK ? .stable : self) else { throw Failure(localized("This engine needs a different macOS version.")) }
         if installed {
             try checkWine(in: directory)
             return path
@@ -115,7 +115,7 @@ enum Engine: String, CaseIterable, Identifiable {
                              into: stage, report: report, member: "Template-1.0.30.app/Contents/Frameworks")
         }
         try Task.checkCancellation()
-        report("Starting \(rawValue)…", nil)
+        report(localized("Starting %@…", rawValue), nil)
         try checkWine(in: stage)
         try files.moveItem(at: stage, to: directory)
         return path
@@ -138,24 +138,24 @@ enum Engine: String, CaseIterable, Identifiable {
         try tar.run()
         tar.waitUntilExit()
         guard tar.terminationStatus == 0, modules.allSatisfy({ files.fileExists(atPath: destination.appending(component: $0).path) })
-        else { throw SetupError("Couldn’t prepare Wine 11 graphics. Try again.") }
+        else { throw SetupError(localized("Couldn’t prepare Wine 11 graphics. Try again.")) }
     }
 
     private func unpack(_ archive: URL, digest: String, into stage: URL, report: @escaping Report, member: String? = nil) async throws {
         let files = FileManager.default
-        let part = member != nil ? "support files (2 of 2)" : (self == .sikarugir ? "Sikarugir (1 of 2)" : rawValue)
-        let label = "Downloading \(part)"
+        let part = member != nil ? localized("support files (2 of 2)") : (self == .sikarugir ? localized("Sikarugir (1 of 2)") : rawValue)
+        let label = localized("Downloading %@", part)
         report(label, nil)
         let delegate = DownloadObserver { task in report(label, task) }
         let (file, response) = try await URLSession.shared.download(from: archive, delegate: delegate)
         defer { try? files.removeItem(at: file) }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw Failure("\(rawValue) is unavailable. Try again or choose another engine.")
+            throw Failure(localized("%@ is unavailable. Try again or choose another engine.", rawValue))
         }
-        report("Verifying \(part)…", nil)
+        report(localized("Verifying %@…", part), nil)
         try verify(file, digest: digest)
         try Task.checkCancellation()
-        report("Unpacking \(part)…", nil)
+        report(localized("Unpacking %@…", part), nil)
 
         let tar = Process()
         tar.executableURL = URL(filePath: "/usr/bin/tar")
@@ -163,7 +163,7 @@ enum Engine: String, CaseIterable, Identifiable {
         try tar.run()
         tar.waitUntilExit()
         guard tar.terminationStatus == 0 else {
-            throw Failure("Could not unpack Wine. Check available storage and retry.")
+            throw Failure(localized("Could not unpack Wine. Check available storage and retry."))
         }
     }
 
@@ -176,7 +176,7 @@ enum Engine: String, CaseIterable, Identifiable {
             hash.update(data: block)
         }
         guard hash.finalize().map({ String(format: "%02x", $0) }).joined() == digest else {
-            throw Failure("The download did not match the expected file. Please try again.")
+            throw Failure(localized("The download did not match the expected file. Please try again."))
         }
     }
 
@@ -200,8 +200,8 @@ enum Engine: String, CaseIterable, Identifiable {
             wine.waitUntilExit()
             if wine.terminationStatus == 0 { return }
         } catch {
-            throw Failure("Wine requires Rosetta on Apple Silicon. \(error.localizedDescription)")
+            throw Failure(localized("Wine requires Rosetta on Apple Silicon. %@", error.localizedDescription))
         }
-        throw Failure("\(rawValue) could not start. Try another engine.")
+        throw Failure(localized("%@ could not start. Try another engine.", rawValue))
     }
 }

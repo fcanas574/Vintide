@@ -42,7 +42,7 @@ struct LauncherTile: View {
                     Button("Reinstall", action: install).actionStyle()
                 } else {
                     Button(action: install) {
-                        Label(existing ? "Continue setup" : "Install", systemImage: "arrow.down.circle").padding(.horizontal, 5)
+                        Label(existing ? localized("Continue setup") : localized("Install"), systemImage: "arrow.down.circle").padding(.horizontal, 5)
                     }.actionStyle()
                 }
             }.controlSize(.large).padding(.top, 5)
@@ -87,10 +87,10 @@ struct TransferProgress: View {
                 if total > 0 {
                     let fraction = min(1, Double(received) / Double(total))
                     ProgressView(value: fraction)
-                    Text("\(amount) of \(ByteCountFormatter.string(fromByteCount: total, countStyle: .file)) · \(fraction.formatted(.percent))")
+                    Text(localized("%@ of %@ · %@", amount, ByteCountFormatter.string(fromByteCount: total, countStyle: .file), fraction.formatted(.percent)))
                 } else {
                     ProgressView().progressViewStyle(.linear)
-                    Text("\(amount) downloaded")
+                    Text(localized("%@ downloaded", amount))
                 }
             }.font(.callout).monospacedDigit()
         }

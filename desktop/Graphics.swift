@@ -8,10 +8,10 @@ enum GraphicsLayer: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var description: String {
         switch self {
-        case .standard: return "Built into Wine. A starting point for older games."
-        case .dxmt: return "DirectX 10 and 11 via Metal for 64-bit games. Used for Epic setup."
-        case .d3dMetal: return "Apple’s graphics layer for evaluating 64-bit DirectX 11 and 12 games."
-        case .dxvk: return "DirectX 10 and 11 via Vulkan for 32-bit and 64-bit games."
+        case .standard: return localized("Built into Wine. A starting point for older games.")
+        case .dxmt: return localized("DirectX 10 and 11 via Metal for 64-bit games. Used for Epic setup.")
+        case .d3dMetal: return localized("Apple’s graphics layer for evaluating 64-bit DirectX 11 and 12 games.")
+        case .dxvk: return localized("DirectX 10 and 11 via Vulkan for 32-bit and 64-bit games.")
         }
     }
     var downloadSize: String {
@@ -19,7 +19,7 @@ enum GraphicsLayer: String, CaseIterable, Identifiable {
         case .dxvk: return "3 MB"
         case .dxmt: return "34 MB"
         case .d3dMetal: return "239 MB"
-        case .standard: return "Built in"
+        case .standard: return localized("Built in")
         }
     }
     var available: Bool {
@@ -76,7 +76,7 @@ enum GraphicsStore {
         environment["VINTIDE_ENGINE_LIBS"] = Engine.libraries(in: engine.directory,
             wineRoot: mode == .dxmt ? directory : engine.directory)
         guard mode.available, ready(mode) else {
-            throw SetupError("Open Graphics in this space and set up \(mode.rawValue) again or choose another option.")
+            throw SetupError(localized("Open Graphics in this space and set up %@ again or choose another option.", mode.rawValue))
         }
         switch mode {
         case .standard: break
@@ -110,7 +110,7 @@ enum GraphicsStore {
     }
 
     static func prepareDownload(_ mode: GraphicsLayer, report: Engine.Report? = nil) async throws {
-        guard mode.available else { throw SetupError("This graphics option isn’t supported on this Mac.") }
+        guard mode.available else { throw SetupError(localized("This graphics option isn’t supported on this Mac.")) }
         if !ready(mode) {
             switch mode {
             case .standard: break
@@ -119,7 +119,7 @@ enum GraphicsStore {
             }
         }
         try Task.checkCancellation()
-        guard ready(mode) else { throw SetupError("The graphics files are incomplete.") }
+        guard ready(mode) else { throw SetupError(localized("The graphics files are incomplete.")) }
     }
 
     static func prepareLayer(_ mode: GraphicsLayer, archive local: URL? = nil, report: Engine.Report? = nil) async throws {
@@ -153,10 +153,10 @@ enum GraphicsStore {
         tar.arguments = args
         try tar.run()
         tar.waitUntilExit()
-        guard tar.terminationStatus == 0 else { throw SetupError("Couldn’t unpack \(mode.rawValue).") }
+        guard tar.terminationStatus == 0 else { throw SetupError(localized("Couldn’t unpack %@.", mode.rawValue)) }
         if mode == .dxvk {
             let library = engine.directory.appending(path: "Template-1.0.30.app/Contents/Frameworks/libMVK.dylib")
-            guard files.fileExists(atPath: library.path) else { throw SetupError("Reinstall Sikarugir to restore Vulkan support.") }
+            guard files.fileExists(atPath: library.path) else { throw SetupError(localized("Reinstall Sikarugir to restore Vulkan support.")) }
             let manifest: [String: Any] = ["file_format_version": "1.0.0",
                 "ICD": ["library_path": library.path, "api_version": "1.3.0"]]
             try JSONSerialization.data(withJSONObject: manifest).write(to: build.appending(path: "mvk.json"))
@@ -188,7 +188,7 @@ enum GraphicsStore {
         tar.arguments = ["-xzf", archive.path, "-C", stage.path] + components.map { "v0.81/" + $0 }
         try tar.run()
         tar.waitUntilExit()
-        guard tar.terminationStatus == 0 else { throw SetupError("Couldn’t unpack the graphics download.") }
+        guard tar.terminationStatus == 0 else { throw SetupError(localized("Couldn’t unpack the graphics download.")) }
 
         // Keep the original engine and the Windows installation intact.
         let build = stage.appending(path: "build")

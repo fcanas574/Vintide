@@ -34,7 +34,7 @@ struct Welcome: View {
             HStack(spacing: 12) {
                 if step != .search {
                     Button { back() } label: { Image(systemName: "chevron.left") }
-                        .actionStyle().accessibilityLabel("Back")
+                    .actionStyle().accessibilityLabel(localized("Back"))
                 }
                 if let game {
                     GameCover(game: game).frame(width: 90)
@@ -99,7 +99,7 @@ struct Welcome: View {
                 TextField("Search games on MacGamingDB", text: $query).textFieldStyle(.plain)
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain).accessibilityLabel("Clear search")
+                        .buttonStyle(.plain).accessibilityLabel(localized("Clear search"))
                 }
             }.padding(12).floatingBar()
             ScrollView {
@@ -121,16 +121,16 @@ struct Welcome: View {
             }
             .task(id: query) {
                 games = []
-                status = "Looking up games…"
+                status = localized("Looking up games…")
                 do {
                     let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !term.isEmpty { try await Task.sleep(for: .milliseconds(350)) }
                     let page = try await Compatibility.browse(term, offset: 0)
                     try Task.checkCancellation()
                     games = page.games
-                    status = games.isEmpty ? "No matches. Try another title or choose a launcher below." : ""
+                    status = games.isEmpty ? localized("No matches. Try another title or choose a launcher below.") : ""
                 } catch {
-                    if !Task.isCancelled { status = "Game search is offline. You can still choose a launcher or file." }
+                    if !Task.isCancelled { status = localized("Game search is offline. You can still choose a launcher or file.") }
                 }
             }
             Text("Or start with a launcher or file").font(.headline)
@@ -154,14 +154,14 @@ struct Welcome: View {
                     reviewPlan()
                 }
             } label: { shortcut("Windows file…", icon: "folder") }
-            .help("Open an EXE, MSI or Windows shortcut")
+            .help(localized("Open an EXE, MSI or Windows shortcut"))
         }.buttonStyle(.plain)
     }
 
     private func shortcut(_ title: String, icon: String) -> some View {
         HStack {
             Image(systemName: icon)
-            Text(title)
+            Text(localized(title))
         }.font(.body.weight(.medium))
             .foregroundStyle(scheme == .dark ? Color.white : Color.black).frame(maxWidth: .infinity).padding(.vertical, 10)
             .background(.teal.opacity(0.1), in: Capsule()).floatingBar().contentShape(Capsule())
@@ -171,13 +171,13 @@ struct Welcome: View {
         if game != nil {
             VStack(alignment: .leading, spacing: 6) {
                 if let details, details.wineCount > 0 {
-                    Label("\(details.wineCount) of \(details.wineReports) Wine reports rated playable or better",
+                    Label(localized("%d of %d Wine reports rated playable or better", details.wineCount, details.wineReports),
                           systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                 } else if checking && details == nil {
                     Text("Checking community reports…")
                 } else {
-                    Label(details == nil ? "Reports unavailable. Compatibility is unknown." :
-                            "No playable Wine reports found. This game may not run.", systemImage: "questionmark.circle")
+                    Label(details == nil ? localized("Reports unavailable. Compatibility is unknown.") :
+                            localized("No playable Wine reports found. This game may not run."), systemImage: "questionmark.circle")
                 }
                 if checking && details != nil {
                     Text("Checking Steam for a Mac edition…").foregroundStyle(.secondary)
@@ -195,22 +195,24 @@ struct Welcome: View {
     }
 
     private var ownership: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("Where do you own it?").font(.title.bold())
-            evidence
-            Text("Choose your Windows library or an installer you already have.").foregroundStyle(.secondary)
-            choices
-            Divider()
-            Button { step = .stores } label: {
-                Label("I haven’t bought it yet", systemImage: "bag")
-            }.actionStyle(primary: true).controlSize(.large)
-            Text("Compare store listings and check for a Mac version.").foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Where do you own it?").font(.title.bold())
+                evidence
+                Text("Choose your Windows library or an installer you already have.").foregroundStyle(.secondary)
+                choices
+                Divider()
+                Button { step = .stores } label: {
+                    Label("I haven’t bought it yet", systemImage: "bag")
+                }.actionStyle(primary: true).controlSize(.large)
+                Text("Compare store listings and check for a Mac version.").foregroundStyle(.secondary)
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private var review: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(launcher.map { "Set up " + $0.rawValue } ?? file?.lastPathComponent ?? "Windows app")
+            Text(launcher.map { localized("Set up %@", $0.rawValue) } ?? file?.lastPathComponent ?? localized("Windows app"))
                 .font(.title.bold()).lineLimit(1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -222,20 +224,24 @@ struct Welcome: View {
                     } else {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(customized ? "Your settings" : "Suggested for this Mac").font(.headline)
-                            let renderer = plan.engine == .wineDXVK ? "" : "  ·  " + plan.graphics.rawValue
-                            Text(plan.engine.rawValue + renderer + "  ·  " + (plan.engine.installed ? "Engine installed" : plan.engine.size + " engine download"))
+                            let download = plan.engine.installed ? localized("Engine installed") : localized("%@ engine download", plan.engine.size)
+                            if plan.engine == .wineDXVK {
+                                Text(localized("%@ · %@", plan.engine.rawValue, download))
+                            } else {
+                                Text(localized("%@ · %@ · %@", plan.engine.rawValue, plan.graphics.rawValue, download))
+                            }
                             if launcher == .epic {
                                 if plan.engine == .wineDXVK {
-                                    Text("Experimental. The launcher can render with DXVK. Game installs are still being tested.")
+                                    Text(localized("Experimental. The launcher can render with DXVK. Game installs are still being tested."))
                                 } else {
-                                    Text(plan.graphics == .standard ? "Choose DXMT for Epic to start." :
-                                        "If Epic blocks a download with DP-07, try Wine 11 + DXVK in this space.")
+                                    Text(plan.graphics == .standard ? localized("Choose DXMT for Epic to start.") :
+                                        localized("If Epic blocks a download with DP-07, try Wine 11 + DXVK in this space."))
                                 }
                             } else if file != nil {
                                 Text("We’ll check for nearby dependencies before opening your file in a new space.")
                             } else {
-                                Text(game == nil ? "A starting point for Windows games. You can change these settings in the Steam space." :
-                                    "We prioritize playable Wine reports for your chip when available. Results vary by game.")
+                                Text(game == nil ? localized("A starting point for Windows games. You can change these settings in the Steam space.") :
+                                    localized("We prioritize playable Wine reports for your chip when available. Results vary by game."))
                             }
                             DisclosureGroup("Customize", isExpanded: $advanced) {
                                 Picker("Engine", selection: Binding(get: { plan.engine }, set: { value in
@@ -254,7 +260,7 @@ struct Welcome: View {
                                 }
                             }
                             if plan.engine == .sikarugir && !GraphicsStore.ready(plan.graphics) {
-                                Text("Graphics download · " + plan.graphics.downloadSize).font(.caption)
+                                Text(localized("Graphics download · %@", plan.graphics.downloadSize)).font(.caption)
                             }
                             if plan.graphics == .d3dMetal {
                                 Link("Review Apple’s Game Porting Toolkit license ↗", destination: URL(string: "https://github.com/user-attachments/files/23971305/License.pdf")!)
@@ -274,7 +280,7 @@ struct Welcome: View {
                 Button {
                     start(plan, launcher, file, game)
                 } label: {
-                    Text(launcher == nil ? "Create space and open file" : "Start setup")
+                    Text(launcher == nil ? localized("Create space and open file") : localized("Start setup"))
                         .fontWeight(.semibold).padding(.horizontal, 12)
                 }.actionStyle(primary: true).controlSize(.large)
                     .disabled((!existing || repairEpic) && launcher == .epic && SetupPlan.needsEpicRepair(

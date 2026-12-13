@@ -15,7 +15,7 @@ private struct Rating: View {
     var body: some View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 7, height: 7)
-            Text(value.replacingOccurrences(of: "_", with: " ").capitalized)
+            Text(localized(value.replacingOccurrences(of: "_", with: " ").capitalized))
                 .font(.caption.weight(.medium))
         }
     }
@@ -133,12 +133,12 @@ struct CompatibilityView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if !games.isEmpty {
-                        Text(query.isEmpty ? "Community ratings" : "Select a game to check reports").font(.headline)
+                        Text(query.isEmpty ? localized("Community ratings") : localized("Select a game to check reports")).font(.headline)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 196), spacing: 10)], spacing: 19) {
                             ForEach(games) { game in
                                 Button { selected = game } label: {
                                     GameCard(game: game)
-                                }.buttonStyle(.plain).help("View reports for \(game.name)")
+                                }.buttonStyle(.plain).help(localized("View reports for %@", game.name))
                             }
                         }
                     }
@@ -207,8 +207,8 @@ private struct ReportSheet: View {
     @State private var revision = 0
 
     private func filter(_ label: String, _ values: [String], _ selection: Binding<String>) -> some View {
-        Picker(label, selection: selection) {
-            Text(label).tag("")
+        Picker(localized(label), selection: selection) {
+            Text(localized(label)).tag("")
             ForEach(Set(values).sorted(), id: \.self) { Text($0).tag($0) }
         }.labelsHidden().disabled(values.isEmpty)
     }
@@ -236,10 +236,10 @@ private struct ReportSheet: View {
                                 filter("All methods", reviews.map(\.method), $method)
                                 filter("All layers", reviews.compactMap(\.layer), $layer)
                             }
-                            Text("\(matches.count) of \(reviews.count) community reports").font(.headline)
+                            Text(localized("%d of %d community reports", matches.count, reviews.count)).font(.headline)
                         }
                         if matches.isEmpty {
-                            Text(reviews.isEmpty ? "No reports yet for this game." : "No reports match these filters.")
+                            Text(reviews.isEmpty ? localized("No reports yet for this game.") : localized("No reports match these filters."))
                                 .foregroundStyle(.secondary)
                             if !reviews.isEmpty {
                                 Button("Clear filters") { chip = ""; method = ""; layer = "" }.actionStyle()
