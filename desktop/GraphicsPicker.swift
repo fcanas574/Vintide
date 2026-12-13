@@ -25,12 +25,7 @@ struct GraphicsPicker: View {
         if !layer.available { return "Unavailable" }
         if GraphicsStore.selected(space) == layer && GraphicsStore.ready(layer) { return "Current" }
         if GraphicsStore.ready(layer) { return "Ready" }
-        switch layer {
-        case .dxvk: return "3 MB"
-        case .dxmt: return "34 MB"
-        case .d3dMetal: return "239 MB"
-        case .standard: return "Built in"
-        }
+        return layer.downloadSize
     }
 
     var body: some View {

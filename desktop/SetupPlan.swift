@@ -1,0 +1,51 @@
+import Foundation
+
+enum SpaceEngine {
+    static func choice(_ space: String, under root: URL = SpaceStorage.root) -> Engine? {
+        guard let folder = try? SpaceStorage.checkedSpace(space, under: root) else { return nil }
+        let file = folder.appending(path: ".vintide-engine")
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
+              attributes[.type] as? FileAttributeType == .typeRegular,
+              let size = attributes[.size] as? Int, size < 64,
+              let value = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+        return Engine(rawValue: value)
+    }
+
+    static func save(_ engine: Engine?, for space: String, under root: URL = SpaceStorage.root) throws {
+        let file = try SpaceStorage.checkedSpace(space, under: root).appending(path: ".vintide-engine")
+        try Data((engine?.rawValue ?? "").utf8).write(to: file, options: .atomic)
+    }
+}
+
+struct SetupPlan {
+    var engine: Engine
+    var graphics: GraphicsLayer
+
+    static let chip: String = {
+        var size = 0
+        let key = "machdep.cpu.brand_string"
+        guard sysctlbyname(key, nil, &size, nil, 0) == 0, size > 0 else { return "" }
+        var name = [CChar](repeating: 0, count: size)
+        guard sysctlbyname(key, &name, &size, nil, 0) == 0 else { return "" }
+        return String(cString: name).replacingOccurrences(of: "Apple ", with: "")
+    }()
+
+    static func suggested(for launcher: Launcher?, details: Compatibility.Details?,
+                          chip: String = chip, engines: [Engine] = Engine.available,
+                          layers: [GraphicsLayer] = GraphicsLayer.allCases.filter(\.available)) -> SetupPlan? {
+        guard let first = engines.first else { return nil }
+        let engine = launcher == nil && engines.contains(.stable) ? Engine.stable : first
+        guard launcher != nil, engine == .sikarugir else { return SetupPlan(engine: engine, graphics: .standard) }
+        let fallback: GraphicsLayer = layers.contains(.dxmt) ? .dxmt : .standard
+        // Epic needs its own working renderer before the user can install a game.
+        guard launcher == .steam, let details else { return SetupPlan(engine: engine, graphics: fallback) }
+        let candidates = details.reviews.filter { report in
+            report.wineBased && report.playable && layers.contains { $0.rawValue == report.layer }
+        }
+        let local = candidates.filter { $0.chip.caseInsensitiveCompare(chip) == .orderedSame }
+        let votes = Dictionary(grouping: local.isEmpty ? candidates : local, by: \.layer)
+        let order = [fallback, .dxmt, .dxvk, .d3dMetal, .standard]
+        let best = order.max { votes[$0.rawValue, default: []].count < votes[$1.rawValue, default: []].count }
+        return SetupPlan(engine: engine, graphics: best ?? fallback)
+    }
+}

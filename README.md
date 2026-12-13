@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.5.6-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.6.0-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -36,11 +36,15 @@ bash desktop/build.sh
 open target/build.noindex/Vintide.app
 ```
 
-1. Choose **Install Sikarugir** or select **Wine Stable**. To switch later, use the gear menu → **Choose engine**. This setting applies to all spaces.
-2. In **Discover**, select **Install** under Steam or Epic Games Launcher. The Microsoft setup window can take a minute to appear. Use **Show installer** to bring it forward. Steam installs automatically. For Epic, follow the installer and keep the default folder.
-3. Click **Open** in Discover. On first launch, let Steam finish downloading its update. For your own installers and shortcuts, use **New Space → Open File**.
+1. Search for a game or choose **Steam**, **Epic Games** or **Windows file…**. Use **I haven’t bought it yet** to compare editions and check for a native Mac version.
+2. Review the suggestion or open **Customize**. For Steam, Vintide favors graphics layers from playable Wine reports on the same chip, then considers other chips. When reports are missing, it starts with DXMT where supported. Epic starts with DXMT on supported Macs. Local Windows files start with Wine Stable.
+3. Choose **Start setup**. Vintide downloads and verifies the engine and graphics files, creates a space and checks launcher dependencies. Follow any Microsoft or launcher prompts. Use **Show installer** to bring a window forward.
+4. Open the launcher, let it update, then sign in and install the game from your library. Vintide never buys a game for you. Community reports are estimates.
 
-Setup preserves your existing Wine selection. Vintide uses the engine directly, so features specific to the separate Sikarugir wrapper are unavailable. On macOS 26 and later,
+Reopen **Guided setup** from **Discover**. Existing spaces retain their settings.
+Use **Engine** inside a space to change just that space. The gear menu’s
+**Choose default engine** affects spaces that follow the default.
+Vintide uses the engine directly, so features specific to the separate Sikarugir wrapper are unavailable. On macOS 26 and later,
 controls use Liquid Glass. Earlier versions use standard Mac controls.
 
 ### Check game compatibility
@@ -58,8 +62,8 @@ reports before buying. Steam and Epic actions lead to an existing space or
 a setup prompt. **Discover** also links to the official Mac downloads for
 the [EA app](https://www.ea.com/ea-app) and [GOG GALAXY](https://www.gog.com/galaxy).
 
-The tab uses [MacGamingDB’s public API](https://github.com/neo773/macgamingdb/blob/master/openapi.json).
-It sends search text as you type and requests reports for visible games by ID.
+Guided setup and Compatibility use [MacGamingDB’s public API](https://github.com/neo773/macgamingdb/blob/master/openapi.json).
+Vintide sends search text as you type and requests reports for visible games by ID.
 Opening a game sends its Steam ID, when available, to Steam for platform and
 launcher details and to [Wikidata](https://www.wikidata.org/) for Epic and
 GOG listings. These community links can be incomplete or outdated. Store
@@ -89,8 +93,7 @@ before using D3DMetal. The CLI uses the Wine executable and environment you prov
 Existing Metal spaces keep DXMT. Vintide also prepares DXMT for new Epic
 installations on supported Macs. If Epic reports DP-07 while downloading
 games on Sikarugir 10.0 r8, you can try Wine Stable 11 after quitting
-all Windows apps. Switching engines affects every space and the graphics
-picker is available only with Sikarugir.
+Epic and its games. Open **Engine** in the Epic space to change it independently. This workaround is experimental. The graphics picker is available only with Sikarugir.
 
 ### Opening other Windows apps
 
