@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.6.2-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.6.3-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -37,9 +37,9 @@ open target/build.noindex/Vintide.app
 ```
 
 1. Search for a game or choose **Steam**, **Epic Games** or **Windows file…**. Use **I haven’t bought it yet** to compare editions and check for a native Mac version.
-2. Review the suggestion or open **Customize**. For Steam, Vintide favors graphics layers from playable Wine reports on the same chip, then considers other chips. When reports are missing, it starts with DXMT where supported. Epic starts with DXMT on supported Macs. Local Windows files start with Wine Stable.
-3. Choose **Start setup**. Vintide downloads and verifies the engine and graphics files, creates a space and checks launcher dependencies. Follow any Microsoft or launcher prompts. Use **Show installer** to bring a window forward.
-4. For Steam, let the launcher update, then sign in and install your game. For Epic, choose **Epic Library** in the space and sign in there. Vintide never buys a game for you. Community reports are estimates.
+2. Review the suggestion or open **Customize**. For Steam and Epic, Vintide favors graphics layers from playable Wine reports on the same chip, then considers other chips. When reports are missing, it starts with DXMT where supported. Local Windows files start with Wine Stable.
+3. Start setup. Vintide verifies the engine and graphics downloads, creates a space and checks both Visual C++ runtimes. Follow any Microsoft prompts. Use **Show installer** to bring a window forward.
+4. For Steam, let the launcher update, then sign in and install your game. For Epic, sign in when **Epic Library** opens. Vintide never buys a game for you. Community reports are estimates.
 
 Reopen **Guided setup** from **Discover**. Existing spaces retain their settings.
 Use **Engine** inside a space to change just that space. The gear menu’s
@@ -76,8 +76,7 @@ through DuckDuckGo in your browser.
 
 With **Sikarugir** selected, open a space and click **Graphics**. Choose a
 layer and click **Apply** or **Download & Apply**. Fully quit the game and
-its launcher, then reopen them through Vintide. Games launched by Steam
-or Epic share their launcher’s graphics settings. Other spaces keep their choices.
+its launcher, then reopen them through Vintide. Games in a space share its graphics settings. Other spaces keep their choices.
 
 | Layer | What to try it with | First download |
 | --- | --- | --- |
@@ -90,29 +89,30 @@ Vintide verifies each download before installing it locally. Review
 [Apple’s Game Porting Toolkit license](https://github.com/user-attachments/files/23971305/License.pdf)
 before using D3DMetal. The CLI uses the Wine executable and environment you provide.
 
-Existing Metal spaces keep DXMT. Vintide also prepares DXMT for new Epic
-installations on supported Macs.
+### Epic Library
 
-### Epic Games Launcher
+Choose **Epic Games** during setup or **Epic Library** in Discover.
+Vintide creates an **Epic Games** space for Windows games and opens your
+library directly. The Windows Epic Games Launcher is optional and Vintide
+doesn’t download it.
 
-If the Windows launcher shows **DP-07**, open the **Epic Games Launcher**
-space in Vintide and choose **Epic Library**. Sign in with Epic, find a
-Windows game you own, and choose **Install**. Choose **Install** again to
-resume an interrupted download. Use **Play** or **Update** in Vintide.
+Sign in with Epic to see your Windows games with their cover art. Search
+by title or select a cover to install or play a game. Use **•••** on a
+game to check compatibility or update it. Downloads continue while you
+browse other spaces. Switch to **Apps & Games** for local installations.
+Games download into `C:\Vintide Games` inside the space. Use **Resume** for
+interrupted downloads and **Play** to start
+a game with the space’s engine and graphics settings. Some titles require
+additional services or a publisher’s launcher.
 
-This experimental path downloads directly to `C:\Vintide Games` in the space.
-It skips the launcher's folder check. A real game download still needs
-verification. Some titles require additional services or another launcher.
-
-On first use, Vintide downloads and verifies
+Vintide downloads and verifies
 [Legendary 0.20.43](https://github.com/Heroic-Games-Launcher/legendary/releases/tag/0.20.43)
-as a background helper. Its Epic sign-in is separate from the Windows launcher.
-Choose **Sign out** in Epic Library to disconnect it.
+as a background helper on first sign-in. Choose **Sign out** in Epic Library
+to disconnect the account.
 
-For launcher graphics, start with **Sikarugir + DXMT**. The experimental
-**Wine 11 + DXVK** option uses a private copy of Wine Stable 11 and
-[DXVK for macOS](https://github.com/Gcenx/DXVK-macOS). Both configurations
-have shown DP-07 in testing.
+Existing spaces keep their files and settings. Games previously installed
+by the Windows launcher can still use it. Games installed through Epic
+Library launch directly from Vintide.
 
 ### Opening other Windows apps
 
@@ -170,8 +170,8 @@ an icon to open the app. Vintide reads icons from local Windows executables
 and uses the first letter when no icon is available.
 
 The library recognizes installed Steam games in the default Steam library
-and Epic games with local manifests and scanned executables. Click a game
-to start it through its launcher in the same space. You may need to sign in.
+and Epic games from Epic Library or legacy launcher manifests. Click a game
+to start it in the same space. You may need to sign in.
 Return to Vintide or click Refresh after installing a game.
 
 To see helpers and installers, choose **••• → Show all executable files**.

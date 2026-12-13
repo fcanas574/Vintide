@@ -70,21 +70,16 @@ struct InstallationIssue: Error, Identifiable {
 
 enum Launcher: String, CaseIterable, Identifiable {
     case steam = "Steam"
+    // The on-disk name is permanent. Renaming it would orphan existing game paths.
     case epic = "Epic Games Launcher"
     var id: String { rawValue }
     var executable: String { self == .steam ? "steam.exe" : "epicgameslauncher.exe" }
-    var package: Package {
-        switch self {
-        case .steam:
-            return Package(file: "SteamSetup.exe",
-                source: URL(string: "https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe")!,
-                digest: "7d3654531c32d941b8cae81c4137fc542172bfa9635f169cb392f245a0a12bcb")
-        case .epic:
-            return Package(file: "Epic.msi",
-                source: URL(string: "https://epicgames-download1.akamaized.net/Builds/UnrealEngineLauncher/Installers/Windows/EpicInstaller-20.3.3.msi?launcherfilename=EpicInstaller-20.3.3.msi")!,
-                digest: "d55d79710edfeaa107a62f2ea007bec1eeeac8b715a43c2ba3858eec7bc60337")
-        }
-    }
+    var title: String { self == .epic ? localized("Epic Games") : rawValue }
+    static func spaceTitle(_ name: String) -> String { Launcher(rawValue: name)?.title ?? name }
+
+    static let steamInstaller = Package(file: "SteamSetup.exe",
+        source: URL(string: "https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe")!,
+        digest: "7d3654531c32d941b8cae81c4137fc542172bfa9635f169cb392f245a0a12bcb")
 
     static let dependencies = [
         ("x86", Package.vc("x86", "0c09f2611660441084ce0df425c51c11e147e6447963c3690f97e0b25c55ed64")),
@@ -130,11 +125,18 @@ enum Launcher: String, CaseIterable, Identifiable {
         }
         let names = try await run(["list"]).split(separator: "\n")
         if !names.contains(Substring(rawValue)) {
-            await progress(localized("Creating %@ space…", rawValue))
+            await progress(localized("Creating %@ space…", title))
             do { _ = try await run(["create", rawValue]) }
             catch {
-                throw InstallationIssue(self, localized("Couldn’t create the %@ space", rawValue),
+                throw InstallationIssue(self, localized("Couldn’t create the %@ space", title),
                     localized("Check your engine in the sidebar and make sure there’s room on your Mac."), error: error)
+            }
+        }
+        // Configure graphics once. Both stores need the game runtimes below.
+        if self == .epic {
+            if !names.contains(Substring(rawValue)), let prepareMetal {
+                await progress(localized("Preparing graphics for %@…", title))
+                try await prepareMetal()
             }
         }
         for (arch, dependency) in Self.dependencies {
@@ -154,10 +156,11 @@ enum Launcher: String, CaseIterable, Identifiable {
             await progress(localized("Checking %@…", label))
             guard await installed() else {
                 throw InstallationIssue(self, localized("%@ is still needed", label),
-                    localized("Try again and finish the Microsoft installer before continuing to %@.", rawValue), error: failure)
+                    localized("Try again and finish the Microsoft installer before continuing to %@.", title), error: failure)
             }
         }
-        let installer = try await download(package, name: rawValue)
+        guard self == .steam else { return }
+        let installer = try await download(Self.steamInstaller, name: rawValue)
         let previouslyInstalled = location(in: try await run(["apps", rawValue])) != nil
         if !previouslyInstalled, let prepareMetal {
             await progress(localized("Preparing graphics for %@…", rawValue))
@@ -167,9 +170,9 @@ enum Launcher: String, CaseIterable, Identifiable {
                     localized("Check your connection and try again. Your space and Microsoft setup are saved."), error: error)
             }
         }
-        await progress(self == .steam ? localized("Installing Steam in your space…") : localized("Opening %@ setup…", rawValue))
+        await progress(localized("Installing Steam in your space…"))
         var failure: Error?
-        let command = ["run", rawValue, installer.path] + (self == .steam ? ["/S"] : [])
+        let command = ["run", rawValue, installer.path, "/S"]
         do { _ = try await run(command) }
         catch { failure = error }
         await progress(localized("Looking for %@…", rawValue))
@@ -179,12 +182,8 @@ enum Launcher: String, CaseIterable, Identifiable {
                 localized("Your existing copy of %@ is still in this space. You can open it or try setup again.", rawValue), error: failure)
         }
         guard found else {
-            if self == .steam {
-                throw InstallationIssue(self, localized("Steam setup didn’t finish"),
-                    localized("The installer closed without adding Steam. Your space is saved. Try again or check the selected engine in the sidebar."), error: failure)
-            }
-            throw InstallationIssue(self, localized("%@ setup didn’t finish", rawValue),
-                localized("Your space is ready, but Vintide couldn’t find %@. Try again using the default folder. If you installed it elsewhere, choose View space, then Open File.", rawValue), error: failure)
+            throw InstallationIssue(self, localized("Steam setup didn’t finish"),
+                localized("The installer closed without adding Steam. Your space is saved. Try again or check the selected engine in the sidebar."), error: failure)
         }
     }
 }

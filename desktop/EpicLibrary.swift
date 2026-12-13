@@ -1,11 +1,31 @@
 import Foundation
 
-// Download through Epic's servers on macOS. The Windows launcher's directory
-// authorization step can report DP-07 even after it has created the folder.
 struct EpicLibrary: Sendable, Identifiable {
     var id: URL { prefix }
     struct Game: Decodable, Identifiable, Sendable {
+        struct Metadata: Decodable, Sendable {
+            struct Artwork: Decodable, Sendable {
+                let type, url: String?
+            }
+            let keyImages: [Artwork]?
+        }
+
         let app_name, app_title: String
+        let metadata: Metadata?
+        var cover: URL? {
+            guard let images = metadata?.keyImages else { return nil }
+            for type in ["DieselGameBoxTall", "OfferImageTall", "Thumbnail", "DieselGameBox", "OfferImageWide"] {
+                for image in images where image.type == type {
+                    guard let raw = image.url, var url = URLComponents(string: raw),
+                          url.scheme == "https", let host = url.host?.lowercased(),
+                          ["cdn1.epicgames.com", "cdn2.epicgames.com", "cdn.unrealengine.com"].contains(host),
+                          url.user == nil, url.password == nil, url.port == nil else { continue }
+                    url.queryItems = [URLQueryItem(name: "h", value: "480"), URLQueryItem(name: "resize", value: "1")]
+                    if let result = url.url { return result }
+                }
+            }
+            return nil
+        }
         var id: String { app_name }
         var title: String { app_title }
     }
@@ -43,6 +63,15 @@ struct EpicLibrary: Sendable, Identifiable {
         let attrs = try FileManager.default.attributesOfItem(atPath: prefix.path)
         guard let node = attrs[.systemFileNumber] as? NSNumber else { throw SetupError(localized("Cannot identify this space.")) }
         profile = home.appending(component: "Library-" + node.stringValue)
+    }
+
+    var pendingSetup: URL { prefix.appending(component: ".vintide-epic-pending") }
+    var needsSetup: Bool { FileManager.default.fileExists(atPath: pendingSetup.path) }
+
+    func canResume(_ id: String) -> Bool {
+        guard Self.valid(id) else { return false }
+        let file = profile.appending(path: "tmp").appending(component: id + ".resume")
+        return (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     }
 
     var connected: Bool { FileManager.default.fileExists(atPath: profile.appending(path: "user.json").path) }
@@ -175,6 +204,10 @@ struct EpicLibrary: Sendable, Identifiable {
         process.standardOutput = args.first == "list" ? stdout : FileHandle.nullDevice
         process.standardError = progress == nil ? FileHandle.nullDevice : stderr
         try Task.checkCancellation()
+        // Register before launch so even a very short-lived helper signals completion.
+        let finished = AsyncStream<Void> { continuation in
+            process.terminationHandler = { _ in continuation.finish() }
+        }
         try process.run()
         if let input { try stdin.fileHandleForWriting.write(contentsOf: Data((input + "\n").utf8)) }
         try stdin.fileHandleForWriting.close()
@@ -194,7 +227,7 @@ struct EpicLibrary: Sendable, Identifiable {
                         }
                     }
                 }
-                process.waitUntilExit()
+                for await _ in finished {}
                 return result
             }.value
         } onCancel: {

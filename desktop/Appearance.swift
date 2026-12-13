@@ -34,10 +34,12 @@ struct LauncherTile: View {
                 .font(.system(size: 28, weight: .medium))
                 .frame(height: 36)
             Spacer(minLength: 18)
-            Text(item == .steam ? "Valve" : "Epic Games").font(.callout).opacity(0.85)
-            Text(item.rawValue).font(.title2.bold()).minimumScaleFactor(0.78).lineLimit(1)
+            Text(item == .steam ? "Valve" : "Vintide").font(.callout).opacity(0.85)
+            Text(item == .epic ? localized("Epic Library") : item.title).font(.title2.bold()).minimumScaleFactor(0.78).lineLimit(1)
             HStack {
-                if installed {
+                if item == .epic {
+                    Button(installed ? localized("Open") : existing ? localized("Continue setup") : localized("Set up Epic…"), action: installed ? view : install).actionStyle()
+                } else if installed {
                     Button("Open", action: view).actionStyle()
                     Button("Reinstall", action: install).actionStyle()
                 } else {

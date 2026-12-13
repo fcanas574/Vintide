@@ -38,14 +38,16 @@ enum AppLibrary {
         for item in Launcher.allCases {
             guard let file = item.location(in: paths) else { continue }
             let folder = file.deletingLastPathComponent()
-            result.append(LibraryApp(title: item.rawValue, icon: file, file: file))
             if item == .steam {
+                result.append(LibraryApp(title: item.title, icon: file, file: file))
                 if folder.lastPathComponent.lowercased() == "steam" ||
                     FileManager.default.fileExists(atPath: folder.appending(path: "steamapps").path) {
                     excluded.append(folder.path + "/")
                 }
                 result += steamGames(file, files: files, drive: drive)
             } else {
+                // Keep games from older installs playable without advertising the old launcher.
+                excluded.append(file.path)
                 let games = epicGames(file, files: files, drive: drive)
                 excluded += games.map { $0.folder.path + "/" }
                 result += games.map(\.app)

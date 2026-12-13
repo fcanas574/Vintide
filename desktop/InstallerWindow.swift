@@ -8,10 +8,9 @@ struct InstallerWindow {
         switch file.lastPathComponent.lowercased() {
         case "vc_redist.x86.exe": title = "Visual C++ (32-bit)"
         case "vc_redist.x64.exe": title = "Visual C++ (64-bit)"
-        case "epic.msi": title = "Epic Games Launcher"
         default: return nil
         }
-        process = file.pathExtension.lowercased() == "msi" ? "msiexec.exe" : file.lastPathComponent.lowercased()
+        process = file.lastPathComponent.lowercased()
     }
 
     // The redistributable starts a second process for its UI. The initial

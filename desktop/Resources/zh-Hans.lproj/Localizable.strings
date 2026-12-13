@@ -41,9 +41,6 @@
 "Install %@" = "安装 %@";
 "Choose local Wine…" = "选择本地 Wine…";
 "Browse first" = "先浏览";
-"Game launchers" = "游戏启动器";
-"Search game launchers" = "搜索游戏启动器";
-"No launchers match this search." = "没有匹配的启动器。";
 "Bring your own app" = "添加自己的应用";
 "Open a Windows app, installer or shortcut (.exe, .msi or .lnk). Each space keeps its own apps and settings." = "打开 Windows 应用、安装程序或快捷方式（.exe、.msi 或 .lnk）。每个空间都有各自的应用和设置。";
 "Open file in…" = "打开文件的位置…";
@@ -118,7 +115,7 @@
 "Check compatibility…" = "检查兼容性…";
 "Show in Finder" = "在 Finder 中显示";
 "Built into Wine. A starting point for older games." = "Wine 内置图形。适合作为较旧游戏的起点。";
-"DirectX 10 and 11 via Metal for 64-bit games. Used for Epic setup." = "通过 Metal 为 64 位游戏提供 DirectX 10 和 11。用于 Epic 安装。";
+"DirectX 10 and 11 via Metal for 64-bit games." = "通过 Metal 为 64 位游戏提供 DirectX 10 和 11。";
 "Apple’s graphics layer for evaluating 64-bit DirectX 11 and 12 games." = "Apple 的图形层，用于测试 64 位 DirectX 11 和 12 游戏。";
 "DirectX 10 and 11 via Vulkan for 32-bit and 64-bit games." = "通过 Vulkan 为 32 位和 64 位游戏提供 DirectX 10 和 11。";
 "Preparing graphics…" = "正在准备图形…";
@@ -158,8 +155,6 @@
 "Creating %@ space…" = "正在创建 %@ 空间…";
 "Couldn’t create the %@ space" = "无法创建 %@ 空间";
 "%@ is still needed" = "仍需要 %@";
-"Preparing Metal graphics for Epic…" = "正在为 Epic 准备 Metal 图形组件…";
-"Couldn’t prepare graphics for Epic" = "无法为 Epic 准备图形组件";
 "Installing Steam in your space…" = "正在空间中安装 Steam…";
 "Opening %@ setup…" = "正在打开 %@ 安装程序…";
 "Looking for %@…" = "正在查找 %@…";
@@ -184,7 +179,6 @@
 "Try the Windows edition in Vintide" = "在 Vintide 中试用 Windows 版本";
 "View Steam space" = "查看 Steam 空间";
 "Set up Steam…" = "设置 Steam…";
-"View Epic space" = "查看 Epic 空间";
 "Set up Epic…" = "设置 Epic…";
 "No Wine reports rated playable or better." = "没有 Wine 报告评为可玩或更好。";
 "Native Mac reports · Check the store edition." = "原生 Mac 报告 · 请查看商店版本。";
@@ -212,7 +206,6 @@
 "Looking up games…" = "正在查找游戏…";
 "No matches. Try another title or choose a launcher below." = "没有匹配项。请尝试其他名称，或在下方选择启动器。";
 "Game search is offline. You can still choose a launcher or file." = "游戏搜索暂不可用。你仍可选择启动器或文件。";
-"Or start with a launcher or file" = "或从启动器或文件开始";
 "Windows file…" = "Windows 文件…";
 "Open an EXE, MSI or Windows shortcut" = "打开 EXE、MSI 或 Windows 快捷方式";
 "%d of %d Wine reports rated playable or better" = "%d / %d 条 Wine 报告评为可玩或更好";
@@ -234,8 +227,6 @@
 "Suggested for this Mac" = "为此 Mac 推荐";
 "Engine installed" = "引擎已安装";
 "%@ engine download" = "%@ 引擎下载";
-
-
 "We’ll check for nearby dependencies before opening your file in a new space." = "在新空间打开文件前，我们会检查附近的依赖项。";
 "A starting point for Windows games. You can change these settings in the Steam space." = "这是运行 Windows 游戏的起点。你可以在 Steam 空间更改设置。";
 "We prioritize playable Wine reports for your chip when available. Results vary by game." = "有报告时，我们会优先显示适用于你芯片的 Wine 可玩结果。结果因游戏而异。";
@@ -245,8 +236,6 @@
 "Requires Rosetta. Additional downloads may apply." = "需要 Rosetta。可能还需下载其他内容。";
 "Create space and open file" = "创建空间并打开文件";
 "Start setup" = "开始设置";
-
-" Vintide will set up DXMT graphics for Epic." = " Vintide 将为 Epic 配置 DXMT 图形。";
 "%@ downloaded" = "%@ 已下载";
 "%@ of %@ · %@" = "%@ / %@ · %@";
 "A space keeps apps and settings together. Give it a name like Studio or Games." = "空间可集中管理应用和设置。请为其命名，例如“工作室”或“游戏”。";
@@ -281,9 +270,7 @@
 "Mac" = "Mac";
 "Parallels" = "Parallels";
 "Steam will download its first update when you open it. Keep the update window open until sign-in appears." = "首次打开 Steam 时，它会下载更新。请保持更新窗口打开，直到出现登录界面。";
-
 "%@ space for %@. %@%@%@" = "%@：%@。%@%@%@";
-
 "Choose default engine…" = "选择默认引擎…";
 "Couldn’t prepare graphics for %@" = "无法为 %@ 准备图形。";
 "Downloading %@…" = "正在下载 %@…";
@@ -299,18 +286,10 @@
 "%@ FPS" = "%@ FPS";
 "MacGamingDB ↗" = "MacGamingDB ↗";
 "%@ · %@" = "%@ · %@";
-"Choose DXMT for Epic to start." = "选择 DXMT 以启动 Epic。";
 "Couldn’t prepare Wine 11 graphics. Try again." = "无法准备 Wine 11 图形。请重试。";
-"Epic couldn’t open. Quit Epic and check Engine and Graphics in the Epic space. On supported Macs, use Sikarugir with DXMT." = "Epic 无法打开。请退出 Epic，并检查 Epic 空间中的引擎和图形设置。在支持的 Mac 上，请使用 Sikarugir 和 DXMT。";
-
-
-
-"Vintide will set up DXMT so Epic can use DirectX 11." = "Vintide 将配置 DXMT，以便 Epic 使用 DirectX 11。";
-
 "Cannot identify this space." = "无法识别此空间。";
 "Connect" = "连接";
 "Connecting to Epic…" = "正在连接到 Epic…";
-"Download games you own straight into this space. This avoids the Windows launcher’s DP-07 folder error." = "将你拥有的游戏直接下载到此空间。这样可以避免 Windows 启动器的 DP-07 文件夹错误。";
 "Download stopped. Check free space and your connection, then choose Install again to resume." = "下载已停止。请检查可用空间和网络连接，然后选择“安装”以继续。";
 "Epic Library" = "Epic 游戏库";
 "Epic authorization code" = "Epic 授权码";
@@ -319,7 +298,6 @@
 "Epic couldn’t start the game. Check for an update or reconnect your account in Epic Library." = "Epic 无法启动游戏。请检查更新，或在 Epic 游戏库中重新连接账号。";
 "Epic didn’t provide a playable Windows install. Check whether this game requires another publisher’s launcher." = "Epic 未提供可运行的 Windows 安装。请确认此游戏是否需要其他发行商的启动器。";
 "Games install in C:\\Vintide Games. Use Vintide to play them. Some games require additional services." = "游戏会安装到 C:\\Vintide Games。请使用 Vintide 游玩。部分游戏需要其他服务。";
-"Install games here if Epic shows DP-07." = "如果 Epic 显示 DP-07，请在此安装游戏。";
 "Install your Epic games here" = "在此安装你的 Epic 游戏";
 "Loading your games…" = "正在加载游戏…";
 "No matching Windows games." = "没有匹配的 Windows 游戏。";
@@ -338,3 +316,8 @@
 "Trouble signing in?" = "登录遇到问题？";
 "Update" = "更新";
 "Use Epic Library in Vintide to install games." = "在 Vintide 中使用 Epic 游戏库安装游戏。";
+"Create space and open Epic Library" = "创建空间并打开 Epic 游戏库";
+"Game libraries" = "游戏库";
+"Or choose a library or file" = "或选择游戏库或文件";
+"Resume" = "继续下载";
+"Vintide checks Visual C++ in your game space. Follow any Microsoft prompts, then sign in to Epic Library." = "Vintide 会检查游戏空间中的 Visual C++。如有 Microsoft 提示，请按提示操作，然后登录 Epic 游戏库。";

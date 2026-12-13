@@ -11,7 +11,7 @@ enum SpaceEngine {
         return Engine(rawValue: value)
     }
 
-    // Epic can relaunch itself after an update and outlive its parent command.
+    // A game can outlive its parent command.
     // Wait only on this prefix. The timeout stops the waiter, never the server.
     static func requireIdle(_ space: String, under root: URL = SpaceStorage.root) async throws {
         let folder = try SpaceStorage.checkedSpace(space, under: root)
@@ -48,13 +48,6 @@ struct SetupPlan {
     var engine: Engine
     var graphics: GraphicsLayer
 
-    static func needsEpicRepair(space: String, path: String, layer: GraphicsLayer,
-                                engines: [Engine] = Engine.available, dxmt: Bool = GraphicsLayer.dxmt.available) -> Bool {
-        guard space == Launcher.epic.rawValue else { return false }
-        if path == Engine.stable.path { return engines.contains(.stable) }
-        return engines.contains(.sikarugir) && dxmt && path == Engine.sikarugir.path && layer == .standard
-    }
-
     static let chip: String = {
         var size = 0
         let key = "machdep.cpu.brand_string"
@@ -74,8 +67,7 @@ struct SetupPlan {
         let engine = launcher == nil && engines.contains(.stable) ? Engine.stable : first
         guard launcher != nil, engine == .sikarugir else { return SetupPlan(engine: engine, graphics: .standard) }
         let fallback: GraphicsLayer = layers.contains(.dxmt) ? .dxmt : .standard
-        // Epic needs its own working renderer before the user can install a game.
-        guard launcher == .steam, let details else { return SetupPlan(engine: engine, graphics: fallback) }
+        guard let details else { return SetupPlan(engine: engine, graphics: fallback) }
         let candidates = details.reviews.filter { report in
             report.wineBased && report.playable && layers.contains { $0.rawValue == report.layer }
         }

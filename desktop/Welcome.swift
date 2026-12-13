@@ -6,7 +6,6 @@ struct Welcome: View {
     let spaces: [String]
     let installed: Set<Launcher>
     let initial: Launcher?
-    let repairEpic: Bool
     let initialFile: URL?
     let browse: () -> Void
     let manual: () -> Void
@@ -133,7 +132,7 @@ struct Welcome: View {
                     if !Task.isCancelled { status = localized("Game search is offline. You can still choose a launcher or file.") }
                 }
             }
-            Text("Or start with a launcher or file").font(.headline)
+            Text("Or choose a library or file").font(.headline)
             choices
         }
     }
@@ -212,14 +211,14 @@ struct Welcome: View {
 
     private var review: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(launcher.map { localized("Set up %@", $0.rawValue) } ?? file?.lastPathComponent ?? localized("Windows app"))
+            Text(launcher.map { localized("Set up %@", $0.title) } ?? file?.lastPathComponent ?? localized("Windows app"))
                 .font(.title.bold()).lineLimit(1)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     evidence
                     if Engine.available.isEmpty {
                         Text("These downloads require Rosetta. Choose a compatible local engine or browse first.")
-                    } else if existing && !(launcher == .epic && repairEpic) {
+                    } else if existing {
                         Text("Continue with the settings saved in this space. You can change them from your library.")
                     } else {
                         VStack(alignment: .leading, spacing: 8) {
@@ -231,8 +230,7 @@ struct Welcome: View {
                                 Text(localized("%@ · %@ · %@", plan.engine.rawValue, plan.graphics.rawValue, download))
                             }
                             if launcher == .epic {
-                                Text(plan.graphics == .standard ? localized("Choose DXMT for Epic to start.") :
-                                    localized("Use Epic Library in Vintide to install games."))
+                                Text("Use Epic Library in Vintide to install games.")
                             } else if file != nil {
                                 Text("We’ll check for nearby dependencies before opening your file in a new space.")
                             } else {
@@ -264,7 +262,9 @@ struct Welcome: View {
                         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
                             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 16))
                     }
-                    if launcher != nil {
+                    if launcher == .epic {
+                        Text("Vintide checks Visual C++ in your game space. Follow any Microsoft prompts, then sign in to Epic Library.")
+                    } else if launcher == .steam {
                         Text("Follow any Microsoft and launcher prompts. Sign in and install the game from your library.")
                     }
                     #if arch(arm64)
@@ -276,11 +276,10 @@ struct Welcome: View {
                 Button {
                     start(plan, launcher, file, game)
                 } label: {
-                    Text(launcher == nil ? localized("Create space and open file") : localized("Start setup"))
+                    Text(launcher == .epic ? (existing ? localized("Continue setup") : localized("Create space and open Epic Library")) :
+                         launcher == nil ? localized("Create space and open file") : localized("Start setup"))
                         .fontWeight(.semibold).padding(.horizontal, 12)
                 }.actionStyle(primary: true).controlSize(.large)
-                    .disabled((!existing || repairEpic) && launcher == .epic && SetupPlan.needsEpicRepair(
-                        space: Launcher.epic.rawValue, path: plan.engine.path, layer: plan.graphics))
             }
         }
     }

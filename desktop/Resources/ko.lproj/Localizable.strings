@@ -40,9 +40,6 @@
 "Install %@" = "%@ 설치";
 "Choose local Wine…" = "로컬 Wine 선택…";
 "Browse first" = "먼저 둘러보기";
-"Game launchers" = "게임 런처";
-"Search game launchers" = "게임 런처 검색";
-"No launchers match this search." = "검색 결과와 일치하는 런처가 없습니다.";
 "Bring your own app" = "앱 직접 추가";
 "Open a Windows app, installer or shortcut (.exe, .msi or .lnk). Each space keeps its own apps and settings." = "Windows 앱, 설치 프로그램 또는 바로가기(.exe, .msi, .lnk)를 여세요. 각 공간에는 앱과 설정이 따로 저장됩니다.";
 "Open file in…" = "파일을 열 공간…";
@@ -116,7 +113,7 @@
 "Check compatibility…" = "호환성 확인…";
 "Show in Finder" = "Finder에서 보기";
 "Built into Wine. A starting point for older games." = "Wine에 포함되어 있습니다. 오래된 게임을 시작하기 좋은 옵션입니다.";
-"DirectX 10 and 11 via Metal for 64-bit games. Used for Epic setup." = "Metal을 통한 64비트 게임용 DirectX 10 및 11입니다. Epic 설정에 사용됩니다.";
+"DirectX 10 and 11 via Metal for 64-bit games." = "Metal을 통한 64비트 게임용 DirectX 10 및 11입니다.";
 "Apple’s graphics layer for evaluating 64-bit DirectX 11 and 12 games." = "64비트 DirectX 11 및 12 게임을 시험하기 위한 Apple 그래픽 레이어입니다.";
 "DirectX 10 and 11 via Vulkan for 32-bit and 64-bit games." = "Vulkan을 통한 32비트 및 64비트 게임용 DirectX 10 및 11입니다.";
 "Preparing graphics…" = "그래픽 준비 중…";
@@ -162,7 +159,6 @@
 "Looking up games…" = "게임 검색 중…";
 "No matches. Try another title or choose a launcher below." = "일치하는 항목이 없습니다. 다른 제목을 검색하거나 아래에서 런처를 선택하세요.";
 "Game search is offline. You can still choose a launcher or file." = "게임 검색을 사용할 수 없습니다. 런처 또는 파일은 선택할 수 있습니다.";
-"Or start with a launcher or file" = "런처 또는 파일로 시작";
 "Windows file…" = "Windows 파일…";
 "Open an EXE, MSI or Windows shortcut" = "EXE, MSI 또는 Windows 바로가기 열기";
 "%d of %d Wine reports rated playable or better" = "Wine 보고 %d개 중 %d개가 플레이 가능 이상";
@@ -184,8 +180,6 @@
 "Suggested for this Mac" = "이 Mac에 추천";
 "Engine installed" = "엔진 설치됨";
 "%@ engine download" = "%@ 엔진 다운로드";
-
-
 "We’ll check for nearby dependencies before opening your file in a new space." = "새 공간에서 파일을 열기 전에 주변 종속 항목을 확인합니다.";
 "A starting point for Windows games. You can change these settings in the Steam space." = "Windows 게임을 위한 시작 설정입니다. Steam 공간에서 변경할 수 있습니다.";
 "We prioritize playable Wine reports for your chip when available. Results vary by game." = "가능하면 사용 중인 칩에서 플레이 가능하다는 Wine 보고를 우선합니다. 결과는 게임마다 다릅니다.";
@@ -195,8 +189,6 @@
 "Requires Rosetta. Additional downloads may apply." = "Rosetta가 필요합니다. 추가 다운로드가 필요할 수 있습니다.";
 "Create space and open file" = "공간 만들고 파일 열기";
 "Start setup" = "설정 시작";
-
-" Vintide will set up DXMT graphics for Epic." = " Vintide가 Epic용 DXMT 그래픽을 설정합니다.";
 "%@ downloaded" = "%@ 다운로드됨";
 "%@ of %@ · %@" = "%@ / %@ · %@";
 "A space keeps apps and settings together. Give it a name like Studio or Games." = "공간 하나에 앱과 설정을 모아 둘 수 있습니다. ‘작업’이나 ‘게임’처럼 이름을 지정하세요.";
@@ -237,7 +229,6 @@
 "Couldn’t confirm the reinstall" = "재설치를 확인할 수 없습니다";
 "Couldn’t create the %@ space" = "%@ 공간을 만들 수 없습니다";
 "Couldn’t download %@" = "%@을(를) 다운로드할 수 없습니다";
-"Couldn’t prepare graphics for Epic" = "Epic용 그래픽을 준비하지 못했습니다";
 "Couldn’t read the folder containing this app." = "이 앱이 있는 폴더를 읽을 수 없습니다";
 "Couldn’t start %@ through %@. Open %@ in this space, sign in and try launching the game from its library." = "%@을(를) 통해 %@을(를) 시작할 수 없습니다. 이 공간에서 %@을(를) 열고 로그인한 다음 라이브러리에서 게임을 실행하세요.";
 "Couldn’t unpack the graphics download." = "다운로드한 그래픽 파일의 압축을 풀 수 없습니다";
@@ -258,7 +249,6 @@
 "Open Graphics in this space and set up %@ again or choose another option." = "이 공간에서 그래픽을 열고 %@을(를) 다시 설정하거나 다른 옵션을 선택하세요.";
 "Opening %@ setup…" = "%@ 설정 여는 중…";
 "Parallels reports · Requires Windows in a virtual machine." = "Parallels 보고 · 가상 머신의 Windows가 필요합니다.";
-"Preparing Metal graphics for Epic…" = "Epic용 Metal 그래픽 준비 중…";
 "Review Apple’s Game Porting Toolkit license ↗" = "Apple Game Porting Toolkit 사용권 검토 ↗";
 "Search stores" = "스토어 검색";
 "Set up Epic…" = "Epic 설정…";
@@ -275,15 +265,12 @@
 "This applies to every game in the space. Fully quit the game and its launcher, then reopen them for the change to take effect." = "이 변경 사항은 공간의 모든 게임에 적용됩니다. 적용하려면 게임과 런처를 완전히 종료한 다음 다시 여세요.";
 "This folder isn’t a Vintide space." = "이 폴더는 Vintide 공간이 아닙니다.";
 "Try the Windows edition in Vintide" = "Vintide에서 Windows 버전 사용해 보기";
-"View Epic space" = "Epic 공간 보기";
 "View Steam space" = "Steam 공간 보기";
 "Where to get it" = "구입처";
 "Wine · %d of %d reports rated playable or better" = "Wine · %d/%d개 보고에서 플레이 가능 이상";
 "Your existing copy of %@ is still in this space. You can open it or try setup again." = "이 공간에 %@이(가) 남아 있습니다. 앱을 열거나 설정을 다시 시도할 수 있습니다.";
 "support files (2 of 2)" = "지원 파일 (2/2)";
-
 "%@ space for %@. %@%@%@" = "%@ · %@용. %@%@%@";
-
 "Choose default engine…" = "기본 엔진 선택…";
 "Couldn’t prepare graphics for %@" = "%@용 그래픽을 준비할 수 없습니다";
 "Downloading %@…" = "%@ 다운로드 중…";
@@ -299,18 +286,10 @@
 "%@ FPS" = "%@ FPS";
 "MacGamingDB ↗" = "MacGamingDB ↗";
 "%@ · %@" = "%@ · %@";
-"Choose DXMT for Epic to start." = "Epic을 시작하려면 DXMT를 선택하세요.";
 "Couldn’t prepare Wine 11 graphics. Try again." = "Wine 11 그래픽을 준비하지 못했습니다. 다시 시도하세요.";
-"Epic couldn’t open. Quit Epic and check Engine and Graphics in the Epic space. On supported Macs, use Sikarugir with DXMT." = "Epic을 열 수 없습니다. Epic을 종료하고 Epic 공간에서 엔진과 그래픽을 확인하세요. 지원되는 Mac에서는 Sikarugir와 DXMT를 사용하세요.";
-
-
-
-"Vintide will set up DXMT so Epic can use DirectX 11." = "Vintide가 Epic에서 DirectX 11을 사용할 수 있도록 DXMT를 설정합니다.";
-
 "Cannot identify this space." = "이 공간을 식별할 수 없습니다.";
 "Connect" = "연결";
 "Connecting to Epic…" = "Epic에 연결하는 중…";
-"Download games you own straight into this space. This avoids the Windows launcher’s DP-07 folder error." = "보유한 게임을 이 공간에 바로 다운로드하세요. Windows 런처의 DP-07 폴더 오류를 피할 수 있습니다.";
 "Download stopped. Check free space and your connection, then choose Install again to resume." = "다운로드가 중지되었습니다. 여유 공간과 네트워크 연결을 확인한 다음 설치를 다시 선택해 이어서 진행하세요.";
 "Epic Library" = "Epic 라이브러리";
 "Epic authorization code" = "Epic 인증 코드";
@@ -319,7 +298,6 @@
 "Epic couldn’t start the game. Check for an update or reconnect your account in Epic Library." = "Epic에서 게임을 시작할 수 없습니다. 업데이트를 확인하거나 Epic 라이브러리에서 계정을 다시 연결하세요.";
 "Epic didn’t provide a playable Windows install. Check whether this game requires another publisher’s launcher." = "Epic에서 실행 가능한 Windows 설치 파일을 제공하지 않았습니다. 다른 퍼블리셔의 런처가 필요한 게임인지 확인하세요.";
 "Games install in C:\\Vintide Games. Use Vintide to play them. Some games require additional services." = "게임은 C:\\Vintide Games에 설치됩니다. Vintide로 실행하세요. 일부 게임에는 추가 서비스가 필요합니다.";
-"Install games here if Epic shows DP-07." = "Epic에 DP-07이 표시되면 여기에 게임을 설치하세요.";
 "Install your Epic games here" = "Epic 게임을 여기에 설치";
 "Loading your games…" = "게임을 불러오는 중…";
 "No matching Windows games." = "일치하는 Windows 게임이 없습니다.";
@@ -338,3 +316,8 @@
 "Trouble signing in?" = "로그인에 문제가 있나요?";
 "Update" = "업데이트";
 "Use Epic Library in Vintide to install games." = "Vintide의 Epic 라이브러리에서 게임을 설치하세요.";
+"Create space and open Epic Library" = "공간을 만들고 Epic 라이브러리 열기";
+"Game libraries" = "게임 라이브러리";
+"Or choose a library or file" = "또는 라이브러리나 파일 선택";
+"Resume" = "이어받기";
+"Vintide checks Visual C++ in your game space. Follow any Microsoft prompts, then sign in to Epic Library." = "Vintide가 게임 공간에 Visual C++이 설치되어 있는지 확인합니다. Microsoft 안내가 표시되면 안내에 따른 후 Epic 라이브러리에 로그인하세요.";

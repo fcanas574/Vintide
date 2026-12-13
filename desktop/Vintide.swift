@@ -75,6 +75,8 @@ struct Library: View {
     @State private var engine = Engine.available.first ?? .stable
     @AppStorage("welcomeSeen") private var welcomeSeen = false
     @State private var epicLibrary: EpicLibrary?
+    @StateObject private var epicSession = EpicSession()
+    @State private var showEpicGames = true
     @State private var guided = false
     @State private var firstFile: URL?
     @State private var firstLauncher: Launcher?
@@ -91,7 +93,8 @@ struct Library: View {
     @State private var fileAfterCreate: URL?
     @State private var installedSteam: URL?
     @State private var issue: InstallationIssue?
-    @State private var installedLaunchers: [Launcher: URL] = [:]
+    @State private var steamExecutable: URL?
+    private var epicNeedsSetup: Bool { epicLibrary?.needsSetup == true }
     @State private var pending: Launcher?
     @State private var search = ""
     @State private var apps: [LibraryApp] = []
@@ -117,7 +120,7 @@ struct Library: View {
                 Label("Compatibility", systemImage: "chart.bar.xaxis").tag(compatibilityID)
                 Section("My spaces") {
                     ForEach(bottles, id: \.self) { bottle in
-                        Label(bottle, systemImage: "shippingbox").tag(bottle)
+                        Label(Launcher.spaceTitle(bottle), systemImage: bottle == EpicLibrary.space ? "shield" : "shippingbox").tag(bottle)
                             .contextMenu { deleteButton(bottle) }
                     }
                 }
@@ -148,9 +151,9 @@ struct Library: View {
             .navigationSplitViewColumnWidth(min: 165, ideal: 205)
         } detail: {
             if selected == compatibilityID {
-                CompatibilityView(search: $compatibilitySearch, installed: Set(installedLaunchers.keys)) { launcher in
-                    if installedLaunchers[launcher] != nil {
-                        selected = launcher.rawValue
+                CompatibilityView(search: $compatibilitySearch, installed: readyLibraries) { launcher in
+                    if readyLibraries.contains(launcher) {
+                        viewSpace(launcher.rawValue)
                     } else if activity == nil {
                         requestInstall(launcher)
                     } else {
@@ -162,6 +165,11 @@ struct Library: View {
             } else { catalog }
         }
         .safeAreaInset(edge: .bottom) {
+            if (selected != EpicLibrary.space || !showEpicGames || showAllFiles) && epicSession.downloading != nil {
+                Button { viewSpace(EpicLibrary.space) } label: {
+                    Label(epicSession.status, systemImage: "arrow.down.circle")
+                }.actionStyle().padding(8)
+            }
             if !setup && (activity != nil || running > 0) {
                 HStack {
                     ProgressView().controlSize(.small)
@@ -225,7 +233,7 @@ struct Library: View {
                                     incomingFile = nil
                                     selected = space
                                     launch(space, file)
-                                } label: { Label(space, systemImage: "shippingbox") }.actionStyle()
+                                } label: { Label(Launcher.spaceTitle(space), systemImage: "shippingbox") }.actionStyle()
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.frame(height: min(205, CGFloat(bottles.count * 36)))
@@ -242,12 +250,6 @@ struct Library: View {
                 }.padding(24).frame(width: 380)
             }
         }
-        .sheet(item: $epicLibrary, onDismiss: { revision += 1 }) { library in
-            EpicLibraryView(library: library) { app in
-                runApp(LaunchRequest(space: EpicLibrary.space, app: app.file, installers: []),
-                       with: [], game: app)
-            }
-        }
         .sheet(item: $review) { request in
             DependencySheet(request: request) { installers in
                 review = nil
@@ -262,7 +264,8 @@ struct Library: View {
             Button("Cancel", role: .cancel) {}
             Button("Move to Trash", role: .destructive) { trashSpace(space) }
         } message: { space in
-            Text("“\(space)” and its installed apps, settings and saved files will move to the Trash. You can restore them with Put Back in Finder.")
+            let title = Launcher.spaceTitle(space)
+            Text("“\(title)” and its installed apps, settings and saved files will move to the Trash. You can restore them with Put Back in Finder.")
         }
         .sheet(isPresented: $setup, onDismiss: {
             welcomeSeen = true
@@ -272,10 +275,10 @@ struct Library: View {
         }) {
             Group {
                 if guided {
-                    Welcome(spaces: bottles, installed: Set(installedLaunchers.keys), initial: firstLauncher,
-                            repairEpic: needsEpicRepair, initialFile: firstFile, browse: { setup = false },
+                    Welcome(spaces: bottles, installed: readyLibraries, initial: firstLauncher,
+                            initialFile: firstFile, browse: { setup = false },
                             manual: { incomingFile = firstFile; showSetup() },
-                            viewSpace: { selected = $0; setup = false }, start: beginGuided)
+                            viewSpace: viewSpace, start: beginGuided)
                         .id(firstFile)
                         .disabled(activity != nil)
                         .opacity(activity == nil ? 1 : 0)
@@ -304,17 +307,13 @@ struct Library: View {
             Button("Cancel", role: .cancel) {}
         } message: { item in
             let action = bottles.contains(item.rawValue) ? localized("Use the existing") : localized("Create a new")
-            let instructions = item == .steam
-                ? localized("After any Microsoft setup prompts, Steam installs automatically in its default folder.")
-                : localized("Follow the installer prompts and keep the default folder.")
-            let graphics = useEpicMetal(item) && installedLaunchers[item] == nil
-                ? localized(" Vintide will set up DXMT graphics for Epic.") : ""
-            let downloadTip = item == .epic ? " " + localized("Use Epic Library in Vintide to install games.") : ""
-            Text(localized("%@ space for %@. %@%@%@", action, item.rawValue, instructions, graphics, downloadTip))
+            let instructions = localized("After any Microsoft setup prompts, Steam installs automatically in its default folder.")
+            Text(localized("%@ space for %@. %@%@%@", action, item.title, instructions, "", ""))
         }
         .onChange(of: selected) { _ in
             query = ""
             showAllFiles = false
+            showEpicGames = true
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if selected != catalogID && selected != compatibilityID && !scanning { revision += 1 }
@@ -389,7 +388,7 @@ struct Library: View {
             if let logo = Bundle.main.image(forResource: "logo.svg") {
                 Image(nsImage: logo).resizable().frame(width: 76, height: 76)
             }
-            Text(engineSpace.map { localized("Engine for %@", $0) } ?? localized("Default engine")).font(.largeTitle.bold())
+            Text(engineSpace.map { localized("Engine for %@", Launcher.spaceTitle($0)) } ?? localized("Default engine")).font(.largeTitle.bold())
             if Engine.available.isEmpty {
                 Text("This Mac needs an Apple silicon engine. Both download options require Rosetta, which is no longer generally available. You can still browse your library or choose a compatible local Wine build.")
             } else {
@@ -400,13 +399,6 @@ struct Library: View {
                     Picker("Engine", selection: $engine) {
                         ForEach(Engine.options(for: engineSpace)) { option in Text(option.rawValue).tag(option) }
                     }.pickerStyle(.segmented).labelsHidden().disabled(activity != nil)
-                }
-                if engineSpace == Launcher.epic.rawValue {
-                    if engine == .wineDXVK {
-                        Text(localized("Use Epic Library in Vintide to install games."))
-                    } else if GraphicsLayer.dxmt.available && GraphicsStore.selected(Launcher.epic.rawValue) == .standard {
-                        Text(localized("Vintide will set up DXMT so Epic can use DirectX 11."))
-                    }
                 }
                 VStack(spacing: 5) {
                     if engine != .wineDXVK {
@@ -434,8 +426,7 @@ struct Library: View {
                 }
                 HStack {
                     if let space = engineSpace {
-                        if engineReady && SpaceEngine.choice(space) != nil &&
-                            !(space == Launcher.epic.rawValue && wine == Engine.stable.path) {
+                        if engineReady && SpaceEngine.choice(space) != nil {
                             Button("Use default") { configureWine(wine) }.actionStyle()
                         }
                     } else { Button("Choose local Wine…") { chooseWine() }.actionStyle() }
@@ -469,11 +460,6 @@ struct Library: View {
                 try Task.checkCancellation()
                 if let space = engineSpace {
                     try await SpaceEngine.requireIdle(space)
-                    if space == Launcher.epic.rawValue && path == Engine.sikarugir.path &&
-                       GraphicsLayer.dxmt.available && GraphicsStore.selected(space) == .standard {
-                        activity = "Preparing DXMT for Epic…"
-                        try await GraphicsStore.set(.dxmt, for: space)
-                    }
                     try SpaceEngine.save(candidate == nil ? engine : nil, for: space)
                     revision += 1
                 } else {
@@ -499,17 +485,20 @@ struct Library: View {
                     Spacer()
                     Button("Guided setup…") { welcome() }.actionStyle().disabled(running > 0)
                 }
-                Text("Game launchers").font(.title3.bold())
-                TextField("Search game launchers", text: $search).textFieldStyle(.roundedBorder)
-                let results = Launcher.allCases.filter { search.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(search) }
+                Text("Game libraries").font(.title3.bold())
+                TextField("Search", text: $search).textFieldStyle(.roundedBorder)
+                let results = Launcher.allCases.filter {
+                    search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) ||
+                        ($0 == .epic && localized("Epic Library").localizedCaseInsensitiveContains(search))
+                }
                 let macApps = MacLauncher.allCases.filter { search.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(search) }
-                if results.isEmpty && macApps.isEmpty { Text("No launchers match this search.").foregroundStyle(.secondary) }
+                if results.isEmpty && macApps.isEmpty { Text("No matching apps.").foregroundStyle(.secondary) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 225), spacing: 16)], spacing: 16) {
                     ForEach(results) { item in
-                        LauncherTile(item: item, existing: bottles.contains(item.rawValue), installed: installedLaunchers[item] != nil,
+                        LauncherTile(item: item, existing: bottles.contains(item.rawValue), installed: readyLibraries.contains(item),
                                      install: { requestInstall(item) }, view: {
-                                         selected = item.rawValue
-                                         if let app = installedLaunchers[item] { launch(item.rawValue, app) }
+                                         viewSpace(item.rawValue)
+                                         if item == .steam, let app = steamExecutable { launch(item.rawValue, app) }
                                      })
                     }
                 }
@@ -522,7 +511,7 @@ struct Library: View {
                     if !bottles.isEmpty {
                         Menu("Open file in…") {
                             ForEach(bottles, id: \.self) { bottle in
-                                Button(bottle) { selected = bottle; chooseFile(bottle) }
+                                Button(Launcher.spaceTitle(bottle)) { selected = bottle; chooseFile(bottle) }
                             }
                         }.fixedSize()
                     }
@@ -555,25 +544,28 @@ struct Library: View {
         return try await execute(args, wine: wine)
     }
 
-    private var needsEpicRepair: Bool {
-        let name = Launcher.epic.rawValue
-        return SetupPlan.needsEpicRepair(space: name, path: path(for: name), layer: GraphicsStore.selected(name))
+    private var readyLibraries: Set<Launcher> {
+        var ready: Set<Launcher> = steamExecutable == nil ? [] : [.steam]
+        if bottles.contains(EpicLibrary.space) && !epicNeedsSetup { ready.insert(.epic) }
+        return ready
+    }
+
+    private func viewSpace(_ space: String) {
+        selected = space
+        showEpicGames = true
+        showAllFiles = false
+        setup = false
     }
 
     private func requestInstall(_ item: Launcher) {
-        if item == .epic && needsEpicRepair && installedLaunchers[item] == nil {
-            welcome(item)
+        if item == .epic {
+            if readyLibraries.contains(item) { viewSpace(item.rawValue) }
+            else { welcome(item) }
         } else { pending = item }
     }
 
-    private func useEpicMetal(_ item: Launcher) -> Bool {
-        guard #available(macOS 15, *), item == .epic, path(for: item.rawValue) == Engine.sikarugir.path else { return false }
-        if let folder = try? SpaceStorage.checkedSpace(item.rawValue),
-           FileManager.default.fileExists(atPath: folder.appending(path: ".vintide-graphics").path) { return false }
-        return GraphicsStore.selected(item.rawValue) == .standard
-    }
-
     private func install(_ item: Launcher) {
+        if item == .epic { requestInstall(item); return }
         guard engineReady else { welcome(item); return }
         activity = localized("Checking Wine…")
         Task {
@@ -593,24 +585,29 @@ struct Library: View {
         installingLauncher = true
         defer { installingLauncher = false }
         do {
-            let graphics: GraphicsLayer = wine == Engine.sikarugir.path ? (plan?.graphics ?? (useEpicMetal(item) ? .dxmt : .standard)) : .standard
+            let graphics: GraphicsLayer = wine == Engine.sikarugir.path ? (plan?.graphics ?? .standard) : .standard
             let prepare: (() async throws -> Void)? = graphics == .standard ? nil
                 : { try await GraphicsStore.set(graphics, for: item.rawValue) }
             try await item.install(run: { args in
                 let result = try await runSetup(args, wine: wine)
                 if args.first == "create", let plan {
+                    if item == .epic { try Data().write(to: EpicLibrary().pendingSetup, options: .atomic) }
                     try SpaceEngine.save(plan.engine, for: item.rawValue)
                 }
                 return result
             }, prepareMetal: prepare, progress: { message in await MainActor.run { activity = message } })
+            if item == .epic {
+                let library = try EpicLibrary()
+                if library.needsSetup { try FileManager.default.removeItem(at: library.pendingSetup) }
+            }
             await reload(prefer: item.rawValue)
-            setup = false
-            if item == .steam { installedSteam = installedLaunchers[item] }
+            if item == .epic { viewSpace(item.rawValue) }
+            else { setup = false; installedSteam = steamExecutable }
         } catch {
             await reload()
             setup = false
-            issue = error as? InstallationIssue ?? InstallationIssue(item, localized("Couldn’t check %@", item.rawValue),
-                "Check the space in your library before trying again.", error: error)
+            issue = error as? InstallationIssue ?? InstallationIssue(item, localized("Couldn’t check %@", item.title),
+                localized("Check the space in your library before trying again."), error: error)
         }
     }
 
@@ -645,10 +642,9 @@ struct Library: View {
         setupTask = Task { @MainActor in
             defer { activity = nil; setupTask = nil; download = nil }
             let existing = launcher.map { bottles.contains($0.rawValue) } ?? false
-            let repair = existing && launcher == .epic && needsEpicRepair
             do {
                 let chosen: String
-                if existing, let launcher, !repair {
+                if existing, let launcher {
                     chosen = path(for: launcher.rawValue)
                 } else {
                     let report: Engine.Report = { label, task in
@@ -671,12 +667,6 @@ struct Library: View {
                 if !engineReady && wine.isEmpty && !existing { wine = plan.engine == .wineDXVK ? Engine.stable.path : chosen }
                 engineReady = true
                 if let launcher {
-                    if repair {
-                        try await SpaceEngine.requireIdle(launcher.rawValue)
-                        if plan.engine == .sikarugir { try await GraphicsStore.set(plan.graphics, for: launcher.rawValue) }
-                        try SpaceEngine.save(plan.engine, for: launcher.rawValue)
-                        revision += 1
-                    }
                     await installLauncher(launcher, wine: chosen, plan: existing ? nil : plan)
                 } else if let file {
                     var space = "Windows Apps"
@@ -714,11 +704,12 @@ struct Library: View {
     private func deleteButton(_ space: String) -> some View {
         Button(role: .destructive) { removal = space } label: {
             Label("Delete Space…", systemImage: "trash")
-        }.disabled(activity != nil || running > 0)
+        }.disabled(activity != nil || running > 0 || (space == EpicLibrary.space && epicSession.task != nil))
     }
 
     private func trashSpace(_ space: String) {
-        guard running == 0, activity == nil, bottles.contains(space) else { return }
+        guard running == 0, activity == nil, bottles.contains(space),
+              space != EpicLibrary.space || epicSession.task == nil else { return }
         activity = localized("Moving %@ to Trash…", space)
         Task {
             defer { activity = nil }
@@ -734,7 +725,7 @@ struct Library: View {
         let matches = visible.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
         return VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(bottle).font(.largeTitle.bold()).lineLimit(1)
+                Text(Launcher.spaceTitle(bottle)).font(.largeTitle.bold()).lineLimit(1)
                 Spacer()
                 Menu {
                     Toggle("Show all executable files", isOn: $showAllFiles)
@@ -748,79 +739,102 @@ struct Library: View {
                 }.actionStyle()
                 Button("Open File…") { chooseFile(bottle) }.actionStyle(primary: true)
             }.controlSize(.large)
-            Button { showSetup(space: bottle) } label: {
-                HStack {
-                    Label("Engine", systemImage: "gearshape")
-                Text(SpaceEngine.choice(bottle).map { localized("Engine: %@", $0.rawValue) } ?? localized("Default · %@", engineName)).fontWeight(.semibold)
-                    Image(systemName: "chevron.down").font(.caption)
-                }
-            }.actionStyle().disabled(activity != nil || running > 0)
-            if path(for: bottle) == Engine.sikarugir.path {
-                Button { graphicsTarget = GraphicsTarget(space: bottle) } label: {
+            HStack {
+                Button { showSetup(space: bottle) } label: {
                     HStack {
-                        Label("Graphics", systemImage: "display")
-                        Text(GraphicsStore.selected(bottle).rawValue).fontWeight(.semibold)
+                        Image(systemName: "gearshape")
+                        Text(SpaceEngine.choice(bottle).map { localized("Engine: %@", $0.rawValue) } ?? localized("Default · %@", engineName)).fontWeight(.semibold)
                         Image(systemName: "chevron.down").font(.caption)
                     }
-                }.actionStyle().help("Choose graphics for this space")
-            }
-            if bottle == EpicLibrary.space {
-                HStack {
-                    Button {
-                        do { epicLibrary = try EpicLibrary() }
-                        catch { notice = error.localizedDescription }
-                    } label: { Label("Epic Library", systemImage: "arrow.down.circle") }.actionStyle(primary: true)
-                    Text("Install games here if Epic shows DP-07.").font(.callout).foregroundStyle(.secondary)
+                }.actionStyle().disabled(activity != nil || running > 0)
+                if path(for: bottle) == Engine.sikarugir.path {
+                    Button { graphicsTarget = GraphicsTarget(space: bottle) } label: {
+                        HStack {
+                            Label("Graphics", systemImage: "display")
+                            Text(GraphicsStore.selected(bottle).rawValue).fontWeight(.semibold)
+                            Image(systemName: "chevron.down").font(.caption)
+                        }
+                    }.actionStyle().help("Choose graphics for this space")
                 }
             }
-            if let item = Launcher(rawValue: bottle), installedLaunchers[item] == nil && !scanning {
+            if bottle == EpicLibrary.space, !showAllFiles {
                 HStack {
-                    Text("Your space is ready. Finish installing \(bottle) or open a file above.")
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Continue setup") { install(item) }.actionStyle(primary: true)
-                }.padding(14).background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
-            }
-            HStack(spacing: 10) {
-                Text(showAllFiles ? localized("All files") : localized("Apps & Games")).font(.title3.bold())
-                Text("\(matches.count)").foregroundStyle(.secondary).monospacedDigit()
-                Spacer()
-                HStack {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Search", text: $query).textFieldStyle(.plain)
-                    if !query.isEmpty {
-                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain)
+                    Picker("Epic Library", selection: $showEpicGames) {
+                        Text("Epic Library").tag(true)
+                        Text("Apps & Games").tag(false)
+                    }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                    if epicNeedsSetup {
+                        Button("Continue setup") { welcome(.epic) }.actionStyle(primary: true)
                     }
-                }.padding(.horizontal, 12).padding(.vertical, 7).frame(maxWidth: 195).floatingBar()
-                Button { Task { await reload() } } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
-                }.actionStyle().keyboardShortcut("r").help("Refresh apps")
-            }.padding(.top, 10)
-            Divider()
-            if scanning {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if matches.isEmpty {
-                Text(visible.isEmpty ? localized("Use Open File to open a Windows installer or application.") : localized("No matching apps."))
-                    .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            if bottle == EpicLibrary.space, let epicLibrary, showEpicGames, !showAllFiles {
+                EpicLibraryView(library: epicLibrary, session: epicSession, play: { app in
+                    guard engineReady else { showSetup(space: bottle); return }
+                    runApp(LaunchRequest(space: bottle, app: app.file, installers: []), with: [], game: app)
+                }, check: { title in
+                    compatibilitySearch = title
+                    selected = compatibilityID
+                })
             } else {
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 138, maximum: 178), spacing: 12)], spacing: 8) {
-                        ForEach(matches) { app in
-                            AppTile(app: app, checkCompatibility: {
-                                compatibilitySearch = app.title
-                                selected = compatibilityID
-                            }) {
-                                if app.launcher != nil {
-                                    guard engineReady else { showSetup(); return }
-                                    runApp(LaunchRequest(space: bottle, app: app.file, installers: []),
-                                           with: [], game: app)
-                                } else { launch(bottle, app.file) }
-                            }
+                installedApps(bottle, visible: visible, matches: matches)
+            }
+        }.padding(24).disabled(activity != nil)
+        .onChange(of: epicSession.downloading) { game in
+            if game == nil && bottle == EpicLibrary.space { revision += 1 }
+        }
+    }
+
+    @ViewBuilder private func installedApps(_ bottle: String, visible: [LibraryApp], matches: [LibraryApp]) -> some View {
+        if let item = Launcher(rawValue: bottle), item == .steam, steamExecutable == nil && !scanning {
+            HStack {
+                Text("Your space is ready. Finish installing \(bottle) or open a file above.")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Continue setup") { install(item) }.actionStyle(primary: true)
+            }.padding(14).background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
+        }
+        HStack(spacing: 10) {
+            Text(showAllFiles ? localized("All files") : localized("Apps & Games")).font(.title3.bold())
+            Text("\(matches.count)").foregroundStyle(.secondary).monospacedDigit()
+            Spacer()
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search", text: $query).textFieldStyle(.plain)
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain)
+                }
+            }.padding(.horizontal, 12).padding(.vertical, 7).frame(maxWidth: 195).floatingBar()
+            Button { Task { await reload() } } label: {
+                Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
+            }.actionStyle().keyboardShortcut("r").help("Refresh apps")
+        }.padding(.top, 10)
+        Divider()
+        if scanning {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if matches.isEmpty {
+            Text(visible.isEmpty
+                 ? (bottle == EpicLibrary.space ? localized("Use Epic Library in Vintide to install games.") : localized("Use Open File to open a Windows installer or application."))
+                 : localized("No matching apps."))
+                .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 138, maximum: 178), spacing: 12)], spacing: 8) {
+                    ForEach(matches) { app in
+                        AppTile(app: app, checkCompatibility: {
+                            compatibilitySearch = app.title
+                            selected = compatibilityID
+                        }) {
+                            if app.launcher != nil {
+                                guard engineReady else { showSetup(); return }
+                                runApp(LaunchRequest(space: bottle, app: app.file, installers: []),
+                                       with: [], game: app)
+                            } else { launch(bottle, app.file) }
                         }
                     }
                 }
             }
-        }.padding(24).disabled(activity != nil)
+        }
     }
 
     private func chooseWine() {
@@ -863,12 +877,6 @@ struct Library: View {
     private func runApp(_ request: LaunchRequest, with installers: [NearbyInstaller], game: LibraryApp? = nil) {
         let bottle = request.space
         let wine = path(for: bottle)
-        let openingEpic = request.app.lastPathComponent.lowercased() == Launcher.epic.executable || game?.launcher == .epic
-        if openingEpic && game?.epicID == nil && bottle == Launcher.epic.rawValue && needsEpicRepair {
-            if running == 0 { showSetup(space: bottle) }
-            else { notice = "Quit Epic and its games before changing the engine." }
-            return
-        }
         running += 1
         Task {
             defer { running -= 1 }
@@ -897,9 +905,7 @@ struct Library: View {
                 else if selected == bottle { revision += 1 }
             } catch {
                 if game?.epicID != nil { notice = error.localizedDescription }
-                else if openingEpic && game == nil {
-                    notice = localized("Epic couldn’t open. Quit Epic and check Engine and Graphics in the Epic space. On supported Macs, use Sikarugir with DXMT.")
-                } else if let game, let service = game.service {
+                else if let game, let service = game.service {
                     notice = localized("Couldn’t start %@ through %@. Open %@ in this space, sign in and try launching the game from its library.", game.title, service, service)
                 } else { notice = error.localizedDescription }
             }
@@ -909,13 +915,12 @@ struct Library: View {
     private func reload(prefer: String? = nil) async {
         do {
             bottles = try await execute(["list"], wine: wine).split(separator: "\n").map(String.init)
-            var detected: [Launcher: URL] = [:]
-            for item in Launcher.allCases where bottles.contains(item.rawValue) {
-                if let paths = try? await execute(["apps", item.rawValue], wine: wine) {
-                    detected[item] = item.location(in: paths)
-                }
+            steamExecutable = nil
+            if bottles.contains(Launcher.steam.rawValue),
+               let paths = try? await execute(["apps", Launcher.steam.rawValue], wine: wine) {
+                steamExecutable = Launcher.steam.location(in: paths)
             }
-            installedLaunchers = detected
+            epicLibrary = bottles.contains(EpicLibrary.space) ? try EpicLibrary() : nil
             selected = prefer ?? selected.flatMap { ($0 == catalogID || $0 == compatibilityID || bottles.contains($0)) ? $0 : nil } ?? catalogID
             revision += 1
         } catch { notice = error.localizedDescription }

@@ -85,7 +85,7 @@ struct PlayOptions: View {
                                 Button(installed.contains(.steam) ? localized("View Steam space") : localized("Set up Steam…")) { choose(.steam) }.buttonStyle(.bordered).foregroundStyle(.primary)
                             }
                             if stores.epic != nil {
-                                Button(installed.contains(.epic) ? localized("View Epic space") : localized("Set up Epic…")) { choose(.epic) }.buttonStyle(.bordered).foregroundStyle(.primary)
+                                Button(installed.contains(.epic) ? localized("Epic Library") : localized("Set up Epic…")) { choose(.epic) }.buttonStyle(.bordered).foregroundStyle(.primary)
                             }
                         }
                     }

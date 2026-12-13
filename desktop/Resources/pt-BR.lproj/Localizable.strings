@@ -40,9 +40,6 @@
 "Install %@" = "Instalar %@";
 "Choose local Wine…" = "Escolher Wine local…";
 "Browse first" = "Explorar primeiro";
-"Game launchers" = "Launchers de jogos";
-"Search game launchers" = "Buscar launchers de jogos";
-"No launchers match this search." = "Nenhum launcher corresponde à busca.";
 "Bring your own app" = "Adicione seu próprio app";
 "Open a Windows app, installer or shortcut (.exe, .msi or .lnk). Each space keeps its own apps and settings." = "Abra um app, instalador ou atalho do Windows (.exe, .msi ou .lnk). Cada espaço mantém seus próprios apps e ajustes.";
 "Open file in…" = "Abrir arquivo em…";
@@ -115,7 +112,7 @@
 "Check compatibility…" = "Verificar compatibilidade…";
 "Show in Finder" = "Mostrar no Finder";
 "Built into Wine. A starting point for older games." = "Integrado ao Wine. Um bom começo para jogos antigos.";
-"DirectX 10 and 11 via Metal for 64-bit games. Used for Epic setup." = "DirectX 10 e 11 via Metal para jogos de 64 bits. Usado na configuração do Epic.";
+"DirectX 10 and 11 via Metal for 64-bit games." = "DirectX 10 e 11 via Metal para jogos de 64 bits.";
 "Apple’s graphics layer for evaluating 64-bit DirectX 11 and 12 games." = "Camada gráfica da Apple para testar jogos DirectX 11 e 12 de 64 bits.";
 "DirectX 10 and 11 via Vulkan for 32-bit and 64-bit games." = "DirectX 10 e 11 via Vulkan para jogos de 32 e 64 bits.";
 "Preparing graphics…" = "Preparando gráficos…";
@@ -165,7 +162,6 @@
 "Looking up games…" = "Buscando jogos…";
 "No matches. Try another title or choose a launcher below." = "Nenhum resultado. Tente outro título ou escolha um launcher abaixo.";
 "Game search is offline. You can still choose a launcher or file." = "A busca de jogos está indisponível. Você ainda pode escolher um launcher ou arquivo.";
-"Or start with a launcher or file" = "Ou comece com um launcher ou arquivo";
 "Windows file…" = "Arquivo do Windows…";
 "Open an EXE, MSI or Windows shortcut" = "Abrir EXE, MSI ou atalho do Windows";
 "%d of %d Wine reports rated playable or better" = "%d de %d relatos do Wine avaliaram como jogável ou melhor";
@@ -187,8 +183,6 @@
 "Suggested for this Mac" = "Sugerido para este Mac";
 "Engine installed" = "Mecanismo instalado";
 "%@ engine download" = "Download do mecanismo %@";
-
-
 "We’ll check for nearby dependencies before opening your file in a new space." = "Vamos verificar dependências próximas antes de abrir seu arquivo em um novo espaço.";
 "A starting point for Windows games. You can change these settings in the Steam space." = "Um ponto de partida para jogos do Windows. Você pode mudar esses ajustes no espaço da Steam.";
 "We prioritize playable Wine reports for your chip when available. Results vary by game." = "Priorizamos relatos jogáveis do Wine para seu chip quando disponíveis. Os resultados variam por jogo.";
@@ -198,8 +192,6 @@
 "Requires Rosetta. Additional downloads may apply." = "Requer Rosetta. Downloads adicionais podem ser necessários.";
 "Create space and open file" = "Criar espaço e abrir arquivo";
 "Start setup" = "Iniciar configuração";
-
-" Vintide will set up DXMT graphics for Epic." = " O Vintide vai configurar os gráficos DXMT para a Epic.";
 "%@ downloaded" = "%@ baixado";
 "%@ of %@ · %@" = "%@ de %@ · %@";
 "A space keeps apps and settings together. Give it a name like Studio or Games." = "Um espaço reúne apps e ajustes. Dê um nome, como Trabalho ou Jogos.";
@@ -240,7 +232,6 @@
 "Couldn’t confirm the reinstall" = "Não foi possível confirmar a reinstalação";
 "Couldn’t create the %@ space" = "Não foi possível criar o espaço %@";
 "Couldn’t download %@" = "Não foi possível baixar %@";
-"Couldn’t prepare graphics for Epic" = "Não foi possível preparar os gráficos para a Epic";
 "Couldn’t start %@ through %@. Open %@ in this space, sign in and try launching the game from its library." = "Não foi possível iniciar %@ pelo %@. Abra %@ neste espaço, entre na sua conta e tente iniciar o jogo pela biblioteca.";
 "Couldn’t unpack the graphics download." = "Não foi possível descompactar o download de gráficos";
 "Creating %@ space…" = "Criando espaço %@…";
@@ -260,7 +251,6 @@
 "Open Graphics in this space and set up %@ again or choose another option." = "Abra Gráficos neste espaço e configure %@ novamente ou escolha outra opção.";
 "Opening %@ setup…" = "Abrindo a configuração de %@…";
 "Parallels reports · Requires Windows in a virtual machine." = "Relatos do Parallels · Requer Windows em uma máquina virtual.";
-"Preparing Metal graphics for Epic…" = "Preparando os gráficos Metal para a Epic…";
 "Search stores" = "Buscar nas lojas";
 "Set up Epic…" = "Configurar a Epic…";
 "Set up Steam…" = "Configurar o Steam…";
@@ -274,16 +264,13 @@
 "The Windows command didn’t finish. Check your engine in the sidebar and try again." = "O comando do Windows não foi concluído. Confira o mecanismo na barra lateral e tente de novo.";
 "This Mac needs an Apple silicon engine. Both download options require Rosetta, which is no longer generally available. You can still browse your library or choose a compatible local Wine build." = "Este Mac precisa de um mecanismo para Apple silicon. As duas opções de download exigem o Rosetta, que não está mais disponível de forma geral. Você ainda pode explorar sua biblioteca ou escolher uma versão local compatível do Wine.";
 "Try the Windows edition in Vintide" = "Testar a versão para Windows no Vintide";
-"View Epic space" = "Ver espaço da Epic";
 "View Steam space" = "Ver espaço do Steam";
 "Where to get it" = "Onde encontrar";
 "Wine · %d of %d reports rated playable or better" = "Wine · %d de %d relatos indicam que é jogável ou melhor";
 "Your existing copy of %@ is still in this space. You can open it or try setup again." = "Sua cópia de %@ ainda está neste espaço. Você pode abri-la ou tentar configurar novamente.";
 "support files (2 of 2)" = "arquivos de suporte (2 de 2)";
 "Community reports across Mac setups. Results in Vintide may differ." = "Relatos da comunidade em diferentes configurações de Mac. Os resultados no Vintide podem variar.";
-
 "%@ space for %@. %@%@%@" = "%@ para %@. %@%@%@";
-
 "Choose default engine…" = "Escolher mecanismo padrão…";
 "Couldn’t prepare graphics for %@" = "Não foi possível preparar os gráficos para %@";
 "Downloading %@…" = "Baixando %@…";
@@ -299,18 +286,10 @@
 "%@ FPS" = "%@ FPS";
 "MacGamingDB ↗" = "MacGamingDB ↗";
 "%@ · %@" = "%@ · %@";
-"Choose DXMT for Epic to start." = "Escolha DXMT para iniciar a Epic.";
 "Couldn’t prepare Wine 11 graphics. Try again." = "Não foi possível preparar os gráficos do Wine 11. Tente de novo.";
-"Epic couldn’t open. Quit Epic and check Engine and Graphics in the Epic space. On supported Macs, use Sikarugir with DXMT." = "Não foi possível abrir a Epic. Feche-a e confira o mecanismo e os gráficos no espaço da Epic. Em Macs compatíveis, use Sikarugir com DXMT.";
-
-
-
-"Vintide will set up DXMT so Epic can use DirectX 11." = "O Vintide vai configurar o DXMT para que a Epic use DirectX 11.";
-
 "Cannot identify this space." = "Não foi possível identificar este espaço.";
 "Connect" = "Conectar";
 "Connecting to Epic…" = "Conectando à Epic…";
-"Download games you own straight into this space. This avoids the Windows launcher’s DP-07 folder error." = "Baixe os jogos que você possui diretamente neste espaço. Assim, você evita o erro de pasta DP-07 do launcher do Windows.";
 "Download stopped. Check free space and your connection, then choose Install again to resume." = "Download interrompido. Verifique o espaço livre e a conexão e selecione Instalar novamente para continuar.";
 "Epic Library" = "Biblioteca da Epic";
 "Epic authorization code" = "Código de autorização da Epic";
@@ -319,7 +298,6 @@
 "Epic couldn’t start the game. Check for an update or reconnect your account in Epic Library." = "Não foi possível iniciar o jogo pela Epic. Verifique se há uma atualização ou reconecte sua conta na Biblioteca da Epic.";
 "Epic didn’t provide a playable Windows install. Check whether this game requires another publisher’s launcher." = "A Epic não forneceu uma instalação de Windows jogável. Confira se o jogo exige o launcher de outra publicadora.";
 "Games install in C:\\Vintide Games. Use Vintide to play them. Some games require additional services." = "Os jogos são instalados em C:\\Vintide Games. Use o Vintide para jogar. Alguns exigem serviços adicionais.";
-"Install games here if Epic shows DP-07." = "Instale os jogos aqui se a Epic mostrar DP-07.";
 "Install your Epic games here" = "Instale seus jogos da Epic aqui";
 "Loading your games…" = "Carregando seus jogos…";
 "No matching Windows games." = "Nenhum jogo de Windows correspondente.";
@@ -338,3 +316,8 @@
 "Trouble signing in?" = "Problemas para entrar?";
 "Update" = "Atualizar";
 "Use Epic Library in Vintide to install games." = "Use a Biblioteca da Epic no Vintide para instalar jogos.";
+"Create space and open Epic Library" = "Criar espaço e abrir a Biblioteca da Epic";
+"Game libraries" = "Bibliotecas de jogos";
+"Or choose a library or file" = "Ou escolha uma biblioteca ou um arquivo";
+"Resume" = "Retomar";
+"Vintide checks Visual C++ in your game space. Follow any Microsoft prompts, then sign in to Epic Library." = "O Vintide verifica se o Visual C++ está instalado no seu espaço de jogos. Siga as instruções da Microsoft, se aparecerem, e entre na Biblioteca da Epic.";

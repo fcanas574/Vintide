@@ -5,7 +5,7 @@ struct CatalogTests {
     static func main() async throws {
         precondition(InstallerWindow(file: URL(filePath: "VC_redist.x86.exe"))?.title == "Visual C++ (32-bit)")
         precondition(InstallerWindow(file: URL(filePath: "VC_redist.x64.exe"))?.title == "Visual C++ (64-bit)")
-        precondition(InstallerWindow(file: URL(filePath: "Epic.msi"))?.title == "Epic Games Launcher")
+        precondition(InstallerWindow(file: URL(filePath: "Epic.msi")) == nil)
         precondition(InstallerWindow(file: URL(filePath: "SteamSetup.exe")) == nil)
         try await checkSpaceFiles()
         try checkLibrary()
@@ -20,22 +20,10 @@ struct CatalogTests {
         precondition(engines(14, 6) == [.sikarugir, .stable])
         precondition(engines(27) == [.sikarugir, .stable])
         precondition(engines(28).isEmpty)
-        func repair(_ launcher: Launcher, _ engine: Engine, _ layer: GraphicsLayer, dxmt: Bool = true) -> Bool {
-            SetupPlan.needsEpicRepair(space: launcher.rawValue, path: engine.path, layer: layer,
-                                      engines: engines(27), dxmt: dxmt)
-        }
-        precondition(repair(.epic, .stable, .standard))
-        precondition(repair(.epic, .stable, .dxmt))
-        precondition(repair(.epic, .sikarugir, .standard))
-        precondition(!repair(.epic, .sikarugir, .dxmt))
-        precondition(!repair(.epic, .sikarugir, .dxvk))
-        precondition(repair(.epic, .stable, .standard, dxmt: false))
-        precondition(!repair(.epic, .wineDXVK, .standard))
         precondition(Engine.options(for: Launcher.epic.rawValue, engines: engines(27)) == [.sikarugir, .wineDXVK])
         precondition(Engine.options(for: Launcher.steam.rawValue, engines: engines(27)) == [.sikarugir, .stable])
         precondition(Engine.options(for: Launcher.epic.rawValue, engines: engines(28)).isEmpty)
         precondition(SetupPlan.suggested(for: .epic, details: nil, engines: [.stable])?.engine == .wineDXVK)
-        precondition(!repair(.steam, .stable, .standard))
         precondition(Engine.stable.path != Engine.sikarugir.path)
         let old = "Installed REG_DWORD 0x1\r\nVersion REG_SZ 14.42.34433.0\r\n"
         let current = "Installed REG_DWORD 0x1\r\nVersion REG_SZ v14.44.35211.00\r\nlog"
@@ -50,13 +38,14 @@ struct CatalogTests {
             var prepared = 0
             var installedLauncher = false
             func run(_ args: [String]) async throws -> String {
+                if item == .epic { precondition(["list", "create", "exec", "run"].contains(args[0])) }
                 switch args[0] {
                 case "list": return created ? item.rawValue : ""
                 case "create": precondition(!created); created = true
                 case "exec": return completed.contains(args.last!) ? current : old
                 case "run":
                     precondition(created && args[1] == item.rawValue)
-                    if args[2].hasSuffix(item.package.file) { installedLauncher = true }
+                    if args[2].hasSuffix(Launcher.steamInstaller.file) { installedLauncher = true }
                     if args[2].contains("x86") { completed.insert("/reg:32") }
                     if args[2].contains("x64") { completed.insert("/reg:64") }
                 case "apps": return installedLauncher ? "/Program Files/App/" + item.executable.uppercased() : ""
@@ -70,10 +59,15 @@ struct CatalogTests {
                     return folder.appending(path: package.file)
                 }, prepareMetal: { precondition(!installedLauncher); prepared += 1 }, progress: { messages.append($0) })
             }
-            precondition(prepared == 1)
+            precondition(created && prepared == 1)
+            if item == .epic {
+                precondition(downloads == ["VC_redist.x86.exe", "VC_redist.x64.exe"] && !installedLauncher)
+                precondition(completed == ["/reg:32", "/reg:64"])
+                continue
+            }
             precondition(messages.filter { $0.hasPrefix("Opening Visual C++") }.count == 2)
             precondition(!messages.contains { $0.hasPrefix("Follow") })
-            precondition(downloads == ["VC_redist.x86.exe", "VC_redist.x64.exe", item.package.file, item.package.file])
+            precondition(downloads == ["VC_redist.x86.exe", "VC_redist.x64.exe", Launcher.steamInstaller.file, Launcher.steamInstaller.file])
         }
         let paths = "/Apps/Backup/steam.exe\n/Program Files (x86)/Steam/Steam.exe\n"
         precondition(Launcher.steam.location(in: paths)?.path == "/Program Files (x86)/Steam/Steam.exe")
@@ -109,11 +103,11 @@ struct CatalogTests {
             }
         }
         do {
-            try Launcher.steam.package.verify(URL(filePath: #filePath))
+            try Launcher.steamInstaller.verify(URL(filePath: #filePath))
             fatalError("Accepted an invalid download")
         } catch is SetupError {}
         if let folder = CommandLine.arguments.dropFirst().first {
-            for package in Launcher.dependencies.map({ $0.1 }) + Launcher.allCases.map(\.package) {
+            for package in Launcher.dependencies.map({ $0.1 }) + [Launcher.steamInstaller] {
                 try package.verify(URL(filePath: folder).appending(path: package.file))
             }
         }
@@ -173,7 +167,7 @@ struct CatalogTests {
         precondition(suggest(.steam, "M5 Max")?.graphics == .d3dMetal)
         precondition(suggest(.steam, "M2")?.graphics == .d3dMetal)
         precondition(suggest(.steam, "M5 Max", [.standard, .dxmt])?.graphics == .dxmt)
-        precondition(suggest(.epic, "M4")?.graphics == .dxmt)
+        precondition(suggest(.epic, "M4")?.graphics == .dxvk)
         precondition(suggest(nil, "M4")?.engine == .stable)
         precondition(SetupPlan.suggested(for: .steam, details: votes, engines: []) == nil)
         precondition(SetupPlan.suggested(for: .steam, details: votes, engines: [.stable])?.graphics == .standard)
@@ -256,8 +250,25 @@ struct CatalogTests {
         try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: mock.path)
         let library = try EpicLibrary(root: root, home: root, helper: { mock })
         try fm.createDirectory(at: library.profile, withIntermediateDirectories: true)
+        let art = try JSONDecoder().decode(EpicLibrary.Game.self, from: Data(#"""
+        {"app_name":"Example","app_title":"Game","metadata":{"keyImages":[
+            {"type":"Thumbnail","url":"https://cdn1.epicgames.com/other.jpg"},
+            {"type":"DieselGameBoxTall","url":"https://cdn1.epicgames.com.invalid/game.jpg"},
+            {"type":"DieselGameBoxTall","url":"https://cdn1.epicgames.com/cover.jpg"}]}}
+        """#.utf8))
+        precondition(art.cover?.host == "cdn1.epicgames.com" && art.cover?.path == "/cover.jpg")
         let id = "Game-123"
         let game = try library.folder(id)
+        precondition(!library.needsSetup && !library.canResume(id))
+        try Data().write(to: library.pendingSetup)
+        precondition(library.needsSetup)
+        try fm.removeItem(at: library.pendingSetup)
+        let tmp = library.profile.appending(path: "tmp")
+        try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+        let marker = tmp.appending(component: id + ".resume")
+        try Data().write(to: marker)
+        precondition(library.canResume(id) && !library.canResume("../" + id))
+        try fm.removeItem(at: marker)
         try await library.signIn("0123456789abcdef0123456789abcdef")
         precondition(library.connected)
         let owned = try await library.list()
@@ -326,12 +337,12 @@ struct CatalogTests {
         _ = try put(folder + "appmanifest_46.acf", metadata.replacingOccurrences(of: "42", with: "-bad"))
         let paths = [steam, game, helper, standalone, engine, service, epic, other].map(\.path).joined(separator: "\n")
         let apps = AppLibrary.installed(paths, drive: drive)
-        precondition(apps.map(\.title) == ["Draw", "Epic Games Launcher", "Steam", "Test Game", "Town"])
+        precondition(apps.map(\.title) == ["Draw", "Steam", "Test Game", "Town"])
         precondition(apps[0].command(in: "A") == ["run", "A", standalone.path])
-        precondition(apps[1].file == epic)
-        precondition(apps[3].icon == game)
-        precondition(apps[3].command(in: "A") == ["run", "A", steam.path, "-applaunch", "42"])
-        precondition(apps[4].command(in: "B") == ["exec", "B", "start",
+        precondition(apps[3].file == epic)
+        precondition(apps[2].icon == game)
+        precondition(apps[2].command(in: "A") == ["run", "A", steam.path, "-applaunch", "42"])
+        precondition(apps[3].command(in: "B") == ["exec", "B", "start",
             "com.epicgames.launcher://apps/C%3A%2FProgram%20Files%2FEpic%20Games%2FTown?action=launch&silent=true"])
     }
 

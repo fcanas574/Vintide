@@ -9,7 +9,7 @@ enum GraphicsLayer: String, CaseIterable, Identifiable {
     var description: String {
         switch self {
         case .standard: return localized("Built into Wine. A starting point for older games.")
-        case .dxmt: return localized("DirectX 10 and 11 via Metal for 64-bit games. Used for Epic setup.")
+        case .dxmt: return localized("DirectX 10 and 11 via Metal for 64-bit games.")
         case .d3dMetal: return localized("Apple’s graphics layer for evaluating 64-bit DirectX 11 and 12 games.")
         case .dxvk: return localized("DirectX 10 and 11 via Vulkan for 32-bit and 64-bit games.")
         }

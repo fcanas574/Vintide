@@ -41,9 +41,6 @@
 "Install %@" = "%@をインストール";
 "Choose local Wine…" = "ローカルのWineを選択…";
 "Browse first" = "先にライブラリを見る";
-"Game launchers" = "ゲームランチャー";
-"Search game launchers" = "ゲームランチャーを検索";
-"No launchers match this search." = "一致するランチャーはありません。";
 "Bring your own app" = "アプリを追加";
 "Open a Windows app, installer or shortcut (.exe, .msi or .lnk). Each space keeps its own apps and settings." = "Windowsアプリ、インストーラ、またはショートカット（.exe、.msi、.lnk）を開きます。スペースごとにアプリと設定が保存されます。";
 "Open file in…" = "ファイルを開くスペース…";
@@ -117,7 +114,7 @@
 "Check compatibility…" = "互換性を確認…";
 "Show in Finder" = "Finderに表示";
 "Built into Wine. A starting point for older games." = "Wineに内蔵。古いゲームを試すときの出発点です。";
-"DirectX 10 and 11 via Metal for 64-bit games. Used for Epic setup." = "Metal経由で64ビットゲーム向けのDirectX 10と11を使用。Epicの設定に使います。";
+"DirectX 10 and 11 via Metal for 64-bit games." = "Metal経由で64ビットゲーム向けのDirectX 10と11を使用。";
 "Apple’s graphics layer for evaluating 64-bit DirectX 11 and 12 games." = "64ビットのDirectX 11および12のゲームを試すためのApple製グラフィックスレイヤーです。";
 "DirectX 10 and 11 via Vulkan for 32-bit and 64-bit games." = "Vulkan経由で32ビットおよび64ビットゲーム向けのDirectX 10と11を使用します。";
 "Preparing graphics…" = "グラフィックスを準備中…";
@@ -163,7 +160,6 @@
 "Looking up games…" = "ゲームを検索中…";
 "No matches. Try another title or choose a launcher below." = "一致する項目がありません。別のタイトルで検索するか、下からランチャーを選択してください。";
 "Game search is offline. You can still choose a launcher or file." = "ゲーム検索を利用できません。ランチャーまたはファイルは選択できます。";
-"Or start with a launcher or file" = "またはランチャーやファイルから開始";
 "Windows file…" = "Windowsファイル…";
 "Open an EXE, MSI or Windows shortcut" = "EXE、MSI、またはWindowsショートカットを開く";
 "%d of %d Wine reports rated playable or better" = "Wine報告%d件中%d件がプレイ可能以上";
@@ -185,8 +181,6 @@
 "Suggested for this Mac" = "このMacにおすすめ";
 "Engine installed" = "エンジンをインストール済み";
 "%@ engine download" = "%@エンジンのダウンロード";
-
-
 "We’ll check for nearby dependencies before opening your file in a new space." = "新しいスペースでファイルを開く前に、近くの依存ファイルを確認します。";
 "A starting point for Windows games. You can change these settings in the Steam space." = "Windowsゲームを始めるための設定です。Steamスペースで変更できます。";
 "We prioritize playable Wine reports for your chip when available. Results vary by game." = "利用できる場合は、お使いのチップでプレイ可能なWine報告を優先します。結果はゲームによって異なります。";
@@ -196,8 +190,6 @@
 "Requires Rosetta. Additional downloads may apply." = "Rosettaが必要です。追加のダウンロードが発生する場合があります。";
 "Create space and open file" = "スペースを作成してファイルを開く";
 "Start setup" = "設定を開始";
-
-" Vintide will set up DXMT graphics for Epic." = " VintideがEpic用にDXMTグラフィックスを設定します。";
 "%@ downloaded" = "%@をダウンロード";
 "%@ of %@ · %@" = "%@ / %@ · %@";
 "A space keeps apps and settings together. Give it a name like Studio or Games." = "スペースにはアプリと設定がまとまります。「仕事」や「ゲーム」などの名前を付けてください。";
@@ -238,7 +230,6 @@
 "Couldn’t confirm the reinstall" = "再インストールを確認できませんでした";
 "Couldn’t create the %@ space" = "%@スペースを作成できませんでした";
 "Couldn’t download %@" = "%@をダウンロードできませんでした";
-"Couldn’t prepare graphics for Epic" = "Epic用のグラフィックスを準備できませんでした";
 "Couldn’t read the folder containing this app." = "このアプリを含むフォルダを読み取れませんでした";
 "Couldn’t start %@ through %@. Open %@ in this space, sign in and try launching the game from its library." = "%@から%@を起動できませんでした。このスペースで%@を開いてサインインし、ライブラリからゲームを起動してください。";
 "Couldn’t unpack the graphics download." = "ダウンロードしたグラフィックスを展開できませんでした";
@@ -259,7 +250,6 @@
 "Open Graphics in this space and set up %@ again or choose another option." = "このスペースの「グラフィックス」を開き、%@を再設定するか、別のオプションを選んでください。";
 "Opening %@ setup…" = "%@のセットアップを開いています…";
 "Parallels reports · Requires Windows in a virtual machine." = "Parallelsの報告 · 仮想マシン上のWindowsが必要です。";
-"Preparing Metal graphics for Epic…" = "Epic用のMetalグラフィックスを準備中…";
 "Review Apple’s Game Porting Toolkit license ↗" = "Apple Game Porting Toolkitの使用許諾を確認 ↗";
 "Search stores" = "ストアを検索";
 "Set up Epic…" = "Epicを設定…";
@@ -275,15 +265,12 @@
 "This applies to every game in the space. Fully quit the game and its launcher, then reopen them for the change to take effect." = "この変更はスペース内のすべてのゲームに適用されます。変更を反映するには、ゲームとランチャーを完全に終了してから開き直してください。";
 "This folder isn’t a Vintide space." = "このフォルダはVintideのスペースではありません。";
 "Try the Windows edition in Vintide" = "VintideでWindows版を試す";
-"View Epic space" = "Epicのスペースを表示";
 "View Steam space" = "Steamのスペースを表示";
 "Where to get it" = "入手先";
 "Wine · %d of %d reports rated playable or better" = "Wine · %d/%d件の報告でプレイ可能以上";
 "Your existing copy of %@ is still in this space. You can open it or try setup again." = "このスペースには%@が残っています。開くか、セットアップをやり直してください。";
 "support files (2 of 2)" = "サポートファイル（2/2）";
-
 "%@ space for %@. %@%@%@" = "%@（%@用）。%@%@%@";
-
 "Choose default engine…" = "デフォルトのエンジンを選択…";
 "Couldn’t prepare graphics for %@" = "%@用のグラフィックスを準備できませんでした";
 "Downloading %@…" = "%@をダウンロード中…";
@@ -299,18 +286,10 @@
 "%@ FPS" = "%@ FPS";
 "MacGamingDB ↗" = "MacGamingDB ↗";
 "%@ · %@" = "%@ · %@";
-"Choose DXMT for Epic to start." = "Epicを起動するにはDXMTを選択してください。";
 "Couldn’t prepare Wine 11 graphics. Try again." = "Wine 11のグラフィックスを準備できませんでした。もう一度お試しください。";
-"Epic couldn’t open. Quit Epic and check Engine and Graphics in the Epic space. On supported Macs, use Sikarugir with DXMT." = "Epicを開けませんでした。Epicを終了し、Epicのスペースでエンジンとグラフィックスを確認してください。対応するMacでは、SikarugirとDXMTを使用してください。";
-
-
-
-"Vintide will set up DXMT so Epic can use DirectX 11." = "VintideがEpicでDirectX 11を使えるようにDXMTを設定します。";
-
 "Cannot identify this space." = "このスペースを識別できません。";
 "Connect" = "接続";
 "Connecting to Epic…" = "Epicに接続中…";
-"Download games you own straight into this space. This avoids the Windows launcher’s DP-07 folder error." = "所有しているゲームをこのスペースに直接ダウンロードできます。WindowsランチャーのDP-07フォルダエラーを回避できます。";
 "Download stopped. Check free space and your connection, then choose Install again to resume." = "ダウンロードを停止しました。空き容量とネットワークを確認してから、「インストール」を選ぶと再開できます。";
 "Epic Library" = "Epicライブラリ";
 "Epic authorization code" = "Epic認証コード";
@@ -319,7 +298,6 @@
 "Epic couldn’t start the game. Check for an update or reconnect your account in Epic Library." = "Epicでゲームを起動できませんでした。アップデートを確認するか、Epicライブラリでアカウントを再接続してください。";
 "Epic didn’t provide a playable Windows install. Check whether this game requires another publisher’s launcher." = "Epicからプレイ可能なWindows版が提供されていません。このゲームに別のパブリッシャーのランチャーが必要か確認してください。";
 "Games install in C:\\Vintide Games. Use Vintide to play them. Some games require additional services." = "ゲームはC:\\Vintide Gamesにインストールされます。Vintideで起動してください。一部のゲームには追加サービスが必要です。";
-"Install games here if Epic shows DP-07." = "EpicにDP-07が表示される場合は、ここにゲームをインストールしてください。";
 "Install your Epic games here" = "Epicのゲームをここにインストール";
 "Loading your games…" = "ゲームを読み込み中…";
 "No matching Windows games." = "一致するWindowsゲームはありません。";
@@ -338,3 +316,8 @@
 "Trouble signing in?" = "サインインでお困りですか？";
 "Update" = "アップデート";
 "Use Epic Library in Vintide to install games." = "VintideのEpicライブラリからゲームをインストールしてください。";
+"Create space and open Epic Library" = "スペースを作成して Epic ライブラリを開く";
+"Game libraries" = "ゲームライブラリ";
+"Or choose a library or file" = "またはライブラリかファイルを選択";
+"Resume" = "再開";
+"Vintide checks Visual C++ in your game space. Follow any Microsoft prompts, then sign in to Epic Library." = "Vintide がゲーム用スペースの Visual C++ を確認します。Microsoft の案内が表示されたら指示に従い、その後 Epic ライブラリにサインインしてください。";

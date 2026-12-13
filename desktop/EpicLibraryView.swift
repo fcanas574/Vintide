@@ -1,59 +1,154 @@
 import SwiftUI
 import WebKit
 
+// Owned by the window so switching spaces never drops an in-flight download.
+@MainActor final class EpicSession: ObservableObject {
+    @Published var games: [EpicLibrary.Game] = []
+    @Published var installed: [String: LibraryApp] = [:]
+    @Published var connected = false
+    @Published var loaded = false
+    @Published var task: Task<Void, Never>?
+    @Published var status = ""
+    @Published var progress: Double?
+    @Published var failure: String?
+    @Published var downloading: String?
+    private var profile: URL?
+
+    func open(_ library: EpicLibrary) {
+        if profile != library.profile {
+            profile = library.profile
+            games = []
+            installed = [:]
+            loaded = false
+            failure = nil
+        }
+        guard task == nil else { return }
+        connected = library.connected
+        if connected && !loaded { load(library) }
+    }
+
+    func work(_ library: EpicLibrary, _ message: String, action: @escaping @MainActor () async throws -> Void) {
+        guard task == nil else { return }
+        failure = nil
+        progress = nil
+        status = message
+        task = Task {
+            defer {
+                connected = library.connected
+                if !connected { games = []; installed = [:]; loaded = false }
+                downloading = nil
+                task = nil
+            }
+            do { try await action() }
+            catch { if !Task.isCancelled { failure = error.localizedDescription } }
+        }
+    }
+
+    func load(_ library: EpicLibrary, code: String? = nil) {
+        work(library, code == nil ? localized("Loading your games…") : localized("Connecting to Epic…")) {
+            if let code { try await library.signIn(code) }
+            self.status = localized("Loading your games…")
+            self.games = try await library.list()
+            self.readInstalled(library)
+            self.loaded = true
+        }
+    }
+
+    private func readInstalled(_ library: EpicLibrary) {
+        installed = Dictionary(uniqueKeysWithValues: library.installed().compactMap { app in
+            app.epicID.map { ($0, app) }
+        })
+    }
+
+    func install(_ game: EpicLibrary.Game, in library: EpicLibrary) {
+        guard task == nil else { return }
+        downloading = game.id
+        work(library, localized("Downloading %@", game.title)) {
+            defer { self.readInstalled(library) }
+            try await library.install(game) { [weak self] value in
+                Task { @MainActor in
+                    if self?.downloading == game.id { self?.progress = value }
+                }
+            }
+        }
+    }
+}
+
 struct EpicLibraryView: View {
     let library: EpicLibrary
+    @ObservedObject var session: EpicSession
     let play: (LibraryApp) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var games: [EpicLibrary.Game] = []
-    @State private var installed: [LibraryApp] = []
+    let check: (String) -> Void
     @State private var query = ""
     @State private var signingIn = false
-    @State private var connected = false
-    @State private var loaded = false
-    @State private var task: Task<Void, Never>?
-    @State private var status = ""
-    @State private var progress: Double?
-    @State private var failure: String?
     @State private var code = ""
     @State private var manual = false
 
     static let login = URL(string: "https://www.epicgames.com/id/login?redirectUrl=https%3A%2F%2Fwww.epicgames.com%2Fid%2Fapi%2Fredirect%3FclientId%3D34a02cf8f4414e29b15921876da36f9a%26responseType%3Dcode")!
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Epic Library").font(.title.bold())
-                Spacer()
-                if connected && task == nil {
-                    Button("Refresh") { load() }.actionStyle()
+        VStack(alignment: .leading, spacing: 12) {
+            if session.connected {
+                HStack {
+                    TextField("Search your games", text: $query).textFieldStyle(.roundedBorder)
+                    Button { session.load(library) } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
+                    }.actionStyle().help("Refresh")
                     Button("Sign out") {
-                        work(localized("Signing out…")) {
-                            try await library.disconnect()
-                            games = []
-                            connected = false
-                            loaded = false
-                        }
+                        session.work(library, localized("Signing out…")) { try await library.disconnect() }
                     }.actionStyle()
-                }
-                if task != nil {
-                    Button("Cancel") { task?.cancel() }.actionStyle()
-                } else {
-                    Button("Done") { dismiss() }.actionStyle().keyboardShortcut(.cancelAction)
-                }
+                }.disabled(session.task != nil)
             }
-            if let failure {
+            if let failure = session.failure {
                 Text(failure).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
-            if task != nil {
-                Spacer()
-                VStack(spacing: 12) {
-                    Text(status).font(.headline).lineLimit(2)
-                    ProgressView(value: progress, total: 100).progressViewStyle(.linear)
-                    if let progress { Text(progress / 100, format: .percent.precision(.fractionLength(0))).monospacedDigit() }
-                }.padding(.horizontal, 32)
-                Spacer()
-            } else if signingIn {
+            if session.task != nil {
+                HStack {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(session.status).font(.headline).lineLimit(1)
+                        ProgressView(value: session.progress, total: 100).progressViewStyle(.linear)
+                    }
+                    if let value = session.progress {
+                        Text(value / 100, format: .percent.precision(.fractionLength(0))).monospacedDigit()
+                    }
+                    Button("Cancel") { session.task?.cancel() }.actionStyle()
+                }
+            }
+            if session.connected {
+                let matches = session.games.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
+                if matches.isEmpty && session.loaded { Text("No matching Windows games.").foregroundStyle(.secondary) }
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 148, maximum: 218), spacing: 16)], spacing: 20) {
+                        ForEach(matches) { game in
+                            EpicGameCard(game: game, installed: session.installed[game.id],
+                                         resume: library.canResume(game.id), busy: session.task != nil,
+                                         install: { session.install(game, in: library) },
+                                         play: play, check: { check(game.title) })
+                        }
+                    }.padding(.vertical, 4)
+                }
+            } else if session.task == nil {
+                ScrollView {
+                    VStack(spacing: 14) {
+                        Image(systemName: "gamecontroller.fill").font(.system(size: 42)).foregroundStyle(.teal)
+                        Text("Install your Epic games here").font(.title2.bold())
+                        Text("Sign in with Epic to see your library. Vintide uses Legendary as a background helper and keeps a separate sign-in on this Mac.")
+                            .foregroundStyle(.secondary)
+                        Button("Sign in with Epic") {
+                            session.work(library, localized("Preparing Epic Library…")) {
+                                _ = try await EpicLibrary.prepare()
+                                try Task.checkCancellation()
+                                signingIn = true
+                            }
+                        }.actionStyle(primary: true).controlSize(.large)
+                    }.multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(22)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onAppear { session.open(library) }
+        .sheet(isPresented: $signingIn, onDismiss: { manual = false; code = "" }) {
+            VStack(alignment: .leading, spacing: 12) {
                 if manual {
                     Text("Sign in on Epic’s website and paste the authorizationCode here. Keep it private.")
                     Link("Open Epic sign-in ↗", destination: Self.login)
@@ -65,99 +160,70 @@ struct EpicLibraryView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
                 HStack {
-                    Button("Back") { signingIn = false; manual = false; code = "" }.actionStyle()
+                    Button("Back") { signingIn = false }.actionStyle()
                     Spacer()
                     if !manual { Button("Trouble signing in?") { manual = true }.buttonStyle(.link) }
                 }
-            } else if !connected {
-                Spacer()
-                VStack(spacing: 15) {
-                    Image(systemName: "arrow.down.circle.fill").font(.system(size: 46)).foregroundStyle(.teal)
-                    Text("Install your Epic games here").font(.title2.bold())
-                    Text("Download games you own straight into this space. This avoids the Windows launcher’s DP-07 folder error.")
-                    Text("Sign in with Epic to see your library. Vintide uses Legendary as a background helper and keeps a separate sign-in on this Mac.")
-                        .foregroundStyle(.secondary)
-                    Button("Sign in with Epic") {
-                        work(localized("Preparing Epic Library…")) {
-                            _ = try await EpicLibrary.prepare()
-                            signingIn = true
-                        }
-                    }.actionStyle(primary: true).controlSize(.large)
-                }.multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 38)
-                Spacer()
-            } else {
-                TextField("Search your games", text: $query).textFieldStyle(.roundedBorder)
-                let matches = games.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
-                if matches.isEmpty && loaded { Text("No matching Windows games.").foregroundStyle(.secondary) }
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 8) {
-                        ForEach(matches) { game in
-                            HStack {
-                                Text(game.title).font(.headline).lineLimit(2)
-                                Spacer()
-                                if let app = installed.first(where: { $0.epicID == game.id }) {
-                                    Button("Update") { install(game) }.actionStyle()
-                                    Button("Play") { dismiss(); play(app) }.actionStyle(primary: true)
-                                } else {
-                                    Button("Install") { install(game) }.actionStyle(primary: true)
-                                }
-                            }.padding(12).background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
-                        }
-                    }
-                }
-                Text("Games install in C:\\Vintide Games. Use Vintide to play them. Some games require additional services.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+            }.padding(18).frame(width: 560, height: 500)
         }
-        .padding(22).frame(width: 560, height: 500)
-        .background(LinearGradient(colors: [.indigo.opacity(0.10), .clear], startPoint: .topTrailing, endPoint: .bottomLeading))
-        .interactiveDismissDisabled(task != nil)
-        .onAppear {
-            connected = library.connected
-            if connected { load() }
-        }
-    }
-
-    private func work(_ message: String, action: @escaping @MainActor () async throws -> Void) {
-        guard task == nil else { return }
-        failure = nil
-        progress = nil
-        status = message
-        task = Task { @MainActor in
-            defer { task = nil; connected = library.connected }
-            do { try await action() }
-            catch { if !Task.isCancelled { failure = error.localizedDescription } }
-        }
-    }
-
-    private func load() {
-        work(localized("Loading your games…")) { try await refresh() }
-    }
-
-    private func refresh() async throws {
-        games = try await library.list()
-        installed = library.installed()
-        loaded = true
     }
 
     private func connect(_ value: String) {
         guard signingIn else { return }
         signingIn = false
         code = ""
-        manual = false
-        work(localized("Connecting to Epic…")) {
-            try await library.signIn(value)
-            status = localized("Loading your games…")
-            try await refresh()
-        }
+        session.load(library, code: value)
+    }
+}
+
+private struct EpicGameCard: View {
+    let game: EpicLibrary.Game
+    let installed: LibraryApp?
+    let resume, busy: Bool
+    let install: () -> Void
+    let play: (LibraryApp) -> Void
+    let check: () -> Void
+
+    private var action: String {
+        resume ? localized("Resume") : installed == nil ? localized("Install") : localized("Play")
     }
 
-    private func install(_ game: EpicLibrary.Game) {
-        work(localized("Downloading %@", game.title)) {
-            try await library.install(game) { value in
-                Task { @MainActor in progress = value }
+    private func perform() {
+        if let installed, !resume { play(installed) } else { install() }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button(action: perform) {
+                Rectangle().fill(LinearGradient(colors: [.indigo.opacity(0.4), .teal.opacity(0.18)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .aspectRatio(3.0 / 4, contentMode: .fit)
+                    .overlay {
+                        AsyncImage(url: game.cover) { phase in
+                            if let image = phase.image {
+                                image.resizable().interpolation(.high).scaledToFill()
+                            } else {
+                                Image(systemName: "gamecontroller.fill").font(.largeTitle).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            }.buttonStyle(.plain).accessibilityLabel(action + " " + game.title).disabled(busy)
+            Text(game.title).font(.headline).lineLimit(2, reservesSpace: true).help(game.title)
+            HStack {
+                Button(action: perform) {
+                    Label(action, systemImage: installed == nil && !resume ? "arrow.down.circle" : "play.fill")
+                }.actionStyle(primary: true).disabled(busy)
+                Spacer()
+                Menu {
+                    if installed != nil { Button("Update", action: install).disabled(busy) }
+                    Button("Check compatibility…", action: check)
+                    if let installed {
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([installed.file]) }
+                    }
+                } label: { Image(systemName: "ellipsis.circle") }
+                .menuStyle(.borderlessButton).fixedSize().accessibilityLabel(game.title)
             }
-            installed = library.installed()
         }
     }
 }
