@@ -20,7 +20,7 @@ private func execute(_ args: [String], wine: String) async throws -> String {
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + (env["PATH"] ?? "/usr/bin:/bin")
         if !wine.isEmpty { env["VINTIDE_WINE"] = wine }
         if wine == Engine.sikarugir.path {
-            try MetalGraphics.configure(&env, args: args)
+            try GraphicsStore.configure(&env, args: args)
         }
         process.environment = env
 
@@ -99,7 +99,7 @@ struct Library: View {
     @State private var scanning = false
     @State private var revision = 0
     @State private var engineReady = false
-    @State private var metalTarget: String?
+    @State private var graphicsTarget: GraphicsTarget?
     @State private var initialCheckFinished = false
 
     var body: some View {
@@ -223,12 +223,8 @@ struct Library: View {
                 runApp(request, with: installers)
             }
         }
-        .alert("Enable Metal graphics?", isPresented: Binding(get: { metalTarget != nil },
-            set: { if !$0 { metalTarget = nil } }), presenting: metalTarget) { space in
-            Button("Cancel", role: .cancel) {}
-            Button("Enable Metal") { changeGraphics(space, enabled: true) }
-        } message: { space in
-            Text("Use DXMT for 64-bit DirectX 10 and 11 games in \(space). The first setup downloads 34 MB. Quit and reopen the launcher for changes to take effect.")
+        .sheet(item: $graphicsTarget) { target in
+            GraphicsPicker(space: target.space) { revision += 1 }
         }
         .alert("Move space to Trash?", isPresented: Binding(get: { removal != nil },
             set: { if !$0 { removal = nil } }), presenting: removal) { space in
@@ -259,7 +255,7 @@ struct Library: View {
                 ? "After any Microsoft setup prompts, Steam installs automatically in its default folder."
                 : "Follow the installer prompts and keep the default folder."
             let graphics = useEpicMetal(item) && installedLaunchers[item] == nil
-                ? " Vintide will set up Metal graphics for Epic." : ""
+                ? " Vintide will set up DXMT graphics for Epic." : ""
             let downloadTip = item == .epic && wine == Engine.sikarugir.path
                 ? "\n\nIf Epic shows DP-07 when downloading games with Sikarugir 10.0 r8, try a compatible Wine 11 engine. Quit all Windows apps, then open the Sikarugir menu in the sidebar and select “Choose engine…” → Wine Stable (Wine 11). This changes the engine for all spaces."
                 : ""
@@ -453,7 +449,7 @@ struct Library: View {
 
     private func useEpicMetal(_ item: Launcher) -> Bool {
         guard #available(macOS 15, *), item == .epic, wine == Engine.sikarugir.path else { return false }
-        return !MetalGraphics.enabled(item.rawValue)
+        return GraphicsStore.selected(item.rawValue) == .standard
     }
 
     private func install(_ item: Launcher) {
@@ -465,7 +461,7 @@ struct Library: View {
             catch { engineReady = false; showSetup(); return }
             do {
                 let prepare: (() async throws -> Void)? = useEpicMetal(item)
-                    ? { try await MetalGraphics.set(true, for: item.rawValue) } : nil
+                    ? { try await GraphicsStore.set(.dxmt, for: item.rawValue) } : nil
                 try await item.install(run: { try await runSetup($0) }, prepareMetal: prepare,
                                        progress: { message in await MainActor.run { activity = message } })
                 await reload(prefer: item.rawValue)
@@ -502,18 +498,6 @@ struct Library: View {
         }
     }
 
-    private func changeGraphics(_ space: String, enabled: Bool) {
-        activity = enabled ? "Preparing Metal graphics…" : "Switching to standard graphics…"
-        Task {
-            defer { activity = nil }
-            do {
-                try await MetalGraphics.set(enabled, for: space)
-                revision += 1
-                notice = "Graphics updated for \(space). Quit and reopen any running games and launchers in this space."
-            } catch { notice = "Couldn’t change graphics. \(error.localizedDescription)" }
-        }
-    }
-
     private func applications(_ bottle: String) -> some View {
         let visible = showAllFiles ? executables : apps
         let matches = visible.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
@@ -522,14 +506,6 @@ struct Library: View {
                 Text(bottle).font(.largeTitle.bold()).lineLimit(1)
                 Spacer()
                 Menu {
-                    if #available(macOS 15, *), wine == Engine.sikarugir.path {
-                        if MetalGraphics.enabled(bottle) {
-                            Button("Use standard graphics") { changeGraphics(bottle, enabled: false) }
-                        } else {
-                            Button("Enable Metal graphics…") { metalTarget = bottle }
-                        }
-                        Divider()
-                    }
                     Toggle("Show all executable files", isOn: $showAllFiles)
                     Divider()
                     deleteButton(bottle)
@@ -541,9 +517,14 @@ struct Library: View {
                 }.actionStyle()
                 Button("Open File…") { chooseFile(bottle) }.actionStyle(primary: true)
             }.controlSize(.large)
-            if wine == Engine.sikarugir.path && MetalGraphics.enabled(bottle) {
-                Label("Metal graphics · DirectX 10 and 11", systemImage: "display")
-                    .font(.caption).foregroundStyle(.secondary)
+            if wine == Engine.sikarugir.path {
+                Button { graphicsTarget = GraphicsTarget(space: bottle) } label: {
+                    HStack {
+                        Label("Graphics", systemImage: "display")
+                        Text(GraphicsStore.selected(bottle).rawValue).fontWeight(.semibold)
+                        Image(systemName: "chevron.down").font(.caption)
+                    }
+                }.actionStyle().help("Choose graphics for this space")
             }
             if let item = Launcher(rawValue: bottle), installedLaunchers[item] == nil && !scanning {
                 HStack {

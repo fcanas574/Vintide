@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.5.4-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.5.5-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -48,8 +48,7 @@ controls use Liquid Glass. Earlier versions use standard Mac controls.
 Open **Compatibility** or right-click a game and choose **Check compatibility**.
 Browse [MacGamingDB](https://macgamingdb.app/) community ratings and select
 a title to compare individual reports by chip, play method and graphics layer.
-Choose **DXMT** to find reports that use the same graphics layer as Vintide’s
-Metal option. Different software versions and settings can affect performance.
+Match the graphics layer to the one selected in your space. Different software versions and settings can affect performance.
 A missing report means the game is untested in this database.
 
 The tab uses [MacGamingDB’s public API](https://github.com/neo773/macgamingdb/blob/master/openapi.json).
@@ -58,19 +57,29 @@ Cover art loads from Steam or IGDB. Vintide does not upload your library.
 Optional links open Sikarugir discussions on GitHub and a Wine AppDB search
 through DuckDuckGo in your browser.
 
-### Metal graphics for games
+### Choose graphics for a space
 
-On macOS 15 or later, Vintide prepares Metal automatically for new Epic installations using Sikarugir. For existing Epic installations that crash on startup, enable Metal in the space menu and reopen Epic.
+With **Sikarugir** selected, open a space and click **Graphics**. Choose a
+layer and click **Apply** or **Download & Apply**. Fully quit the game and
+its launcher, then reopen them through Vintide. Games launched by Steam
+or Epic share their launcher’s graphics settings. Other spaces keep their choices.
 
-If a 64-bit game fails to initialize Direct3D 11 on macOS 15 or later, select
-Sikarugir, open its space and choose **••• → Enable Metal graphics**. Restart
-Steam or your other launcher through Vintide. Choose **Use standard graphics**
-in the same menu to switch back.
+| Layer | What to try it with | First download |
+| --- | --- | --- |
+| WineD3D | Older Windows apps and games | Built in |
+| [DXMT](https://github.com/3Shain/dxmt/releases/tag/v0.81) | 64-bit DirectX 10 and 11 on macOS 15 or later | 34 MB |
+| [D3DMetal](https://github.com/Gcenx/game-porting-toolkit/releases/tag/Game-Porting-Toolkit-3.0-3) | Evaluating 64-bit DirectX 11 and 12 games on Apple silicon with macOS 15 or later | 239 MB |
+| [DXVK](https://github.com/Gcenx/DXVK-macOS/releases/tag/v1.10.3-20230507-repack) | 32-bit and 64-bit DirectX 10 and 11 via Vulkan | 3 MB |
 
-Vintide downloads [DXMT 0.81](https://github.com/3Shain/dxmt/releases/tag/v0.81)
-from its publisher, checks the archive and prepares a separate copy of the
-engine for 64-bit Direct3D 10 and 11. Only spaces with Metal enabled use it.
-The CLI on its own still uses the Wine executable you supply.
+Vintide verifies each download before installing it locally. Review
+[Apple’s Game Porting Toolkit license](https://github.com/user-attachments/files/23971305/License.pdf)
+before using D3DMetal. The CLI uses the Wine executable and environment you provide.
+
+Existing Metal spaces keep DXMT. Vintide also prepares DXMT for new Epic
+installations on supported Macs. If Epic reports DP-07 while downloading
+games on Sikarugir 10.0 r8, you can try Wine Stable 11 after quitting
+all Windows apps. Switching engines affects every space and the graphics
+picker is available only with Sikarugir.
 
 ### Opening other Windows apps
 

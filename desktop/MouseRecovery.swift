@@ -32,7 +32,7 @@ final class MouseMonitor: NSObject, NSApplicationDelegate {
     private func isWine(_ app: NSRunningApplication) -> Bool {
         guard let executable = app.executableURL?.standardizedFileURL.path else { return false }
         let configured = UserDefaults.standard.string(forKey: "winePath") ?? ""
-        return executable == MetalGraphics.executable.path || executable == configured ||
+        return executable == GraphicsStore.executable.path || executable == configured ||
             Engine.allCases.contains { $0.path == executable }
     }
 

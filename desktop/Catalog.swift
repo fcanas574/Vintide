@@ -25,8 +25,10 @@ struct Package {
         }
     }
 
-    func download(into folder: URL) async throws -> URL {
-        let (temp, response) = try await URLSession.shared.download(from: source)
+    func download(into folder: URL, report: Engine.Report? = nil) async throws -> URL {
+        let observer = DownloadObserver { task in report?("Downloading graphics…", task) }
+        let (temp, response) = try await URLSession.shared.download(from: source, delegate: observer)
+        report?("Checking and preparing graphics…", nil)
         defer { try? FileManager.default.removeItem(at: temp) }
         guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.scheme == "https" else {
             throw SetupError("Could not download \(file). Try again later.")

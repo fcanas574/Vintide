@@ -7,7 +7,7 @@ struct CatalogTests {
         precondition(InstallerWindow(file: URL(filePath: "VC_redist.x64.exe"))?.title == "Visual C++ (64-bit)")
         precondition(InstallerWindow(file: URL(filePath: "Epic.msi"))?.title == "Epic Games Launcher")
         precondition(InstallerWindow(file: URL(filePath: "SteamSetup.exe")) == nil)
-        try checkSpaceFiles()
+        try await checkSpaceFiles()
         try checkLibrary()
         try checkCompatibility()
         try await checkMouseRecovery()
@@ -189,7 +189,7 @@ struct CatalogTests {
             "com.epicgames.launcher://apps/C%3A%2FProgram%20Files%2FEpic%20Games%2FTown?action=launch&silent=true"])
     }
 
-    static func checkSpaceFiles() throws {
+    static func checkSpaceFiles() async throws {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? fm.removeItem(at: root) }
@@ -199,11 +199,21 @@ struct CatalogTests {
         try fm.createDirectory(at: redist, withIntermediateDirectories: true)
         try Data().write(to: space.appending(path: ".vintide"))
         let launch = ["run", "Test Space", "game.exe"]
-        precondition(!MetalGraphics.usesMetal(launch, under: root))
+        precondition(GraphicsStore.layer(for: launch, under: root) == .standard)
         try Data().write(to: space.appending(path: ".vintide-metal"))
-        precondition(MetalGraphics.usesMetal(launch, under: root))
-        precondition(!MetalGraphics.usesMetal(["apps", "Test Space"], under: root))
-        precondition(!MetalGraphics.usesMetal(["run", "Other", "game.exe"], under: root))
+        precondition(GraphicsStore.layer(for: launch, under: root) == .dxmt)
+        for layer in GraphicsLayer.allCases {
+            try Data(layer.rawValue.utf8).write(to: space.appending(path: ".vintide-graphics"))
+            precondition(GraphicsStore.layer(for: launch, under: root) == layer)
+            precondition(GraphicsStore.layer(for: ["exec", "Test Space", "start"], under: root) == layer)
+            precondition(GraphicsStore.layer(for: ["apps", "Test Space"], under: root) == .standard)
+            precondition(GraphicsStore.layer(for: ["run", "Other", "game.exe"], under: root) == .standard)
+        }
+        try await GraphicsStore.set(.standard, for: "Test Space", under: root)
+        var env = ["WINEDLLPATH_DXVK": "stale", "VK_DRIVER_FILES": "stale", "WINEDLLPATH_D3DMETAL": "stale"]
+        try GraphicsStore.configure(&env, args: launch, under: root)
+        precondition(env["WINEDLLPATH_DXVK"] == nil && env["VK_DRIVER_FILES"] == nil && env["WINEDLLPATH_D3DMETAL"] == nil)
+        precondition(env["VINTIDE_WINE"] == Engine.sikarugir.path)
         let checked = try SpaceStorage.checkedSpace("Test Space", under: root)
         precondition(checked.path == space.path)
         try fm.createSymbolicLink(at: root.appending(path: "Link"), withDestinationURL: space)

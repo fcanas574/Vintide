@@ -225,7 +225,7 @@ private struct ReportSheet: View {
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            Text("Reports reflect the listed setups. DXMT is the graphics layer used by Vintide’s Metal option.")
+            Text("Reports reflect the listed setups. To try a layer, open your space and select Graphics with Sikarugir.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             CommunityLinks(title: game.name)
         }
