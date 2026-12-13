@@ -139,7 +139,15 @@ struct Library: View {
             .navigationSplitViewColumnWidth(min: 165, ideal: 205)
         } detail: {
             if selected == compatibilityID {
-                CompatibilityView(search: $compatibilitySearch)
+                CompatibilityView(search: $compatibilitySearch, installed: Set(installedLaunchers.keys)) { launcher in
+                    if installedLaunchers[launcher] != nil {
+                        selected = launcher.rawValue
+                    } else if activity == nil {
+                        pending = launcher
+                    } else {
+                        notice = "Finish the current setup before installing another launcher."
+                    }
+                }
             } else if let selected, selected != catalogID {
                 applications(selected)
             } else { catalog }
@@ -396,7 +404,8 @@ struct Library: View {
                 Text("Game launchers").font(.title3.bold())
                 TextField("Search game launchers", text: $search).textFieldStyle(.roundedBorder)
                 let results = Launcher.allCases.filter { search.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(search) }
-                if results.isEmpty { Text("No launchers match this search.").foregroundStyle(.secondary) }
+                let macApps = MacLauncher.allCases.filter { search.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(search) }
+                if results.isEmpty && macApps.isEmpty { Text("No launchers match this search.").foregroundStyle(.secondary) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 225), spacing: 16)], spacing: 16) {
                     ForEach(results) { item in
                         LauncherTile(item: item, existing: bottles.contains(item.rawValue), installed: installedLaunchers[item] != nil,
@@ -406,6 +415,7 @@ struct Library: View {
                                      })
                     }
                 }
+                MacLaunchers(options: macApps)
                 Divider()
                 Text("Bring your own app").font(.headline)
                 Text("Open a Windows app, installer or shortcut (.exe, .msi or .lnk). Each space keeps its own apps and settings.").foregroundStyle(.secondary)

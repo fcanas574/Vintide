@@ -10,6 +10,7 @@ struct CatalogTests {
         try await checkSpaceFiles()
         try checkLibrary()
         try checkCompatibility()
+        try checkStores()
         try await checkMouseRecovery()
         func engines(_ major: Int, _ minor: Int = 0) -> [Engine] {
             Engine.choices(on: .init(majorVersion: major, minorVersion: minor, patchVersion: 0), appleSilicon: true)
@@ -147,6 +148,37 @@ struct CatalogTests {
         precondition(result.filtered(chip: "M4 Max", method: "Native", layer: "").count == 1)
         precondition(result.filtered(chip: "M4 Max", method: "", layer: "DXMT").isEmpty)
         precondition(result.reviews.last?.layer == nil && result.reviews.last?.fps == nil)
+    }
+
+    static func checkStores() throws {
+        let decoder = JSONDecoder()
+        let fixture = Data("""
+        {"game":{"id":"catalog-id","name":"Example","sourceLinks":[{"source":"steam","externalId":"42"}]},
+        "reviews":[
+          {"id":"1","chipset":"M4","chipsetVariant":"BASE","performance":"EXCELLENT","playMethod":"PARALLELS","translationLayer":"DXVK"},
+          {"id":"2","chipset":"M4","chipsetVariant":"BASE","performance":"GOOD","playMethod":"NATIVE"},
+          {"id":"3","chipset":"M4","chipsetVariant":"BASE","performance":"UNPLAYABLE","playMethod":"WINE"},
+          {"id":"4","chipset":"M4","chipsetVariant":"BASE","performance":"BARELY_PLAYABLE","playMethod":"OTHER","translationLayer":"DXMT"}
+        ]}
+        """.utf8)
+        let detail = try decoder.decode(Compatibility.Details.self, from: fixture)
+        precondition(detail.wineCount == 0 && detail.wineReports == 2 && detail.nativePlayable && detail.virtualPlayable)
+        let playable = String(decoding: fixture, as: UTF8.self).replacingOccurrences(of: "UNPLAYABLE", with: "PLAYABLE")
+        let confirmed = try decoder.decode(Compatibility.Details.self, from: Data(playable.utf8))
+        precondition(confirmed.wineCount == 1)
+        var stores = GameStores(steamID: detail.game.steamID)
+        precondition(stores.steam?.absoluteString == "https://store.steampowered.com/app/42/")
+        let mapped = Data(#"{"results":{"bindings":[{"epic":{"value":"test-game"},"gog":{"value":"game/test_game"}}]}}"#.utf8)
+        stores.listings = try decoder.decode(GameStores.StoreMap.self, from: mapped)
+        precondition(stores.epic?.path == "/p/test-game" && stores.gog?.path == "/en/game/test_game")
+        stores.product = try decoder.decode(GameStores.SteamProduct.Product.self,
+            from: Data(#"{"drm_notice":"EA app required","website":"https://www.ea.com/games/test"}"#.utf8))
+        precondition(stores.needsEA && stores.ea?.host == "www.ea.com")
+        let malicious = Data(#"{"results":{"bindings":[{"epic":{"value":"../bad"},"gog":{"value":"game/x?bad"}}]}}"#.utf8)
+        stores.listings = try decoder.decode(GameStores.StoreMap.self, from: malicious)
+        precondition(stores.epic == nil && stores.gog == nil)
+        let unknown = try decoder.decode(Compatibility.Game.self, from: Data(#"{"source":"igdb","ref":"42","name":"Test"}"#.utf8))
+        precondition(unknown.steamID == nil)
     }
 
     static func checkLibrary() throws {
