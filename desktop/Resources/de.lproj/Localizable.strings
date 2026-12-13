@@ -234,8 +234,8 @@
 "Suggested for this Mac" = "Für diesen Mac empfohlen";
 "Engine installed" = "Engine installiert";
 "%@ engine download" = "%@-Engine-Download";
-"Wine 11 is an experimental option for Epic download errors." = "Wine 11 ist eine experimentelle Option bei Epic-Downloadfehlern.";
-"If a download fails with DP-07, try Wine Stable in the Epic space. Steam keeps its settings." = "Falls ein Download mit DP-07 fehlschlägt, probiere Wine Stable im Epic-Bereich. Steam behält seine Einstellungen.";
+
+
 "We’ll check for nearby dependencies before opening your file in a new space." = "Vor dem Öffnen deiner Datei in einem neuen Bereich prüfen wir auf Abhängigkeiten in der Nähe.";
 "A starting point for Windows games. You can change these settings in the Steam space." = "Ein Ausgangspunkt für Windows-Spiele. Du kannst diese Einstellungen im Steam-Bereich ändern.";
 "We prioritize playable Wine reports for your chip when available. Results vary by game." = "Wenn verfügbar, bevorzugen wir spielbare Wine-Berichte für deinen Chip. Die Ergebnisse unterscheiden sich je nach Spiel.";
@@ -246,7 +246,6 @@
 "Create space and open file" = "Bereich erstellen und Datei öffnen";
 "Start setup" = "Einrichtung starten";
 
-"\n\nIf Epic shows DP-07 when downloading games with Sikarugir 10.0 r8, try a compatible Wine 11 engine. Quit all Windows apps, then open the Sikarugir menu in the sidebar and select “Choose engine…” → Wine Stable (Wine 11). This changes the engine for all spaces." = "\n\nWenn Epic beim Download mit Sikarugir 10.0 r8 den Fehler DP-07 zeigt, probiere eine kompatible Wine-11-Engine. Beende alle Windows-Apps und wähle im Sikarugir-Menü der Seitenleiste „Engine auswählen …“ → Wine Stable (Wine 11). Die Änderung gilt für alle Bereiche.";
 " Vintide will set up DXMT graphics for Epic." = " Vintide richtet DXMT-Grafik für Epic ein.";
 "%@ downloaded" = "%@ heruntergeladen";
 "%@ of %@ · %@" = "%@ von %@ · %@";
@@ -284,7 +283,7 @@
 "Steam will download its first update when you open it. Keep the update window open until sign-in appears." = "Steam lädt beim ersten Öffnen ein Update. Lass das Update-Fenster geöffnet, bis die Anmeldung erscheint.";
 
 "%@ space for %@. %@%@%@" = "%@ für %@. %@%@%@";
-"\n\nIf Epic shows DP-07 when downloading games with Sikarugir 10.0 r8, try a compatible Wine 11 engine. Quit Epic and its games, then choose Engine → Wine Stable in the Epic space." = "\n\nWenn Epic beim Download mit Sikarugir 10.0 r8 den Fehler DP-07 zeigt, probiere eine kompatible Wine-11-Engine. Beende Epic und die Spiele und wähle im Epic-Bereich Engine → Wine Stable.";
+
 "Choose default engine…" = "Standard-Engine auswählen …";
 "Couldn’t prepare graphics for %@" = "Grafik für %@ konnte nicht vorbereitet werden";
 "Downloading %@…" = "%@ wird geladen …";
@@ -303,7 +302,39 @@
 "Choose DXMT for Epic to start." = "Wähle DXMT, damit Epic startet.";
 "Couldn’t prepare Wine 11 graphics. Try again." = "Wine-11-Grafik konnte nicht vorbereitet werden. Versuche es erneut.";
 "Epic couldn’t open. Quit Epic and check Engine and Graphics in the Epic space. On supported Macs, use Sikarugir with DXMT." = "Epic konnte nicht geöffnet werden. Beende Epic und prüfe Engine und Grafik im Epic-Bereich. Verwende auf unterstützten Macs Sikarugir mit DXMT.";
-"Experimental for Epic downloads. Vintide prepares a separate copy of Wine with DirectX 11 graphics. Game installs are unverified." = "Experimentell für Epic-Downloads. Vintide erstellt eine separate Wine-Kopie mit DirectX-11-Grafik. Spielinstallationen sind nicht verifiziert.";
-"Experimental. The launcher can render with DXVK. Game installs are still being tested." = "Experimentell. Der Launcher kann mit DXVK rendern. Spielinstallationen werden noch getestet.";
-"If Epic blocks a download with DP-07, try Wine 11 + DXVK in this space." = "Wenn Epic einen Download mit DP-07 blockiert, probiere Wine 11 + DXVK in diesem Bereich.";
+
+
+
 "Vintide will set up DXMT so Epic can use DirectX 11." = "Vintide richtet DXMT ein, damit Epic DirectX 11 verwenden kann.";
+
+"Cannot identify this space." = "Dieser Bereich wurde nicht erkannt.";
+"Connect" = "Verbinden";
+"Connecting to Epic…" = "Verbindung mit Epic wird hergestellt…";
+"Download games you own straight into this space. This avoids the Windows launcher’s DP-07 folder error." = "Lade deine Spiele direkt in diesen Bereich herunter. So vermeidest du den DP-07-Ordnerfehler des Windows-Launchers.";
+"Download stopped. Check free space and your connection, then choose Install again to resume." = "Download angehalten. Prüfe den freien Speicher und deine Verbindung. Wähle dann erneut „Installieren“, um fortzufahren.";
+"Epic Library" = "Epic-Bibliothek";
+"Epic authorization code" = "Epic-Autorisierungscode";
+"Epic couldn’t connect. Check your internet connection or sign in again." = "Verbindung zu Epic fehlgeschlagen. Prüfe deine Internetverbindung oder melde dich erneut an.";
+"Epic couldn’t sign in. Request a fresh code and try again." = "Anmeldung bei Epic fehlgeschlagen. Fordere einen neuen Code an und versuche es erneut.";
+"Epic couldn’t start the game. Check for an update or reconnect your account in Epic Library." = "Spiel konnte nicht gestartet werden. Suche nach einem Update oder verbinde dein Konto in der Epic-Bibliothek erneut.";
+"Epic didn’t provide a playable Windows install. Check whether this game requires another publisher’s launcher." = "Epic hat keine spielbare Windows-Installation bereitgestellt. Prüfe, ob das Spiel einen anderen Launcher des Herausgebers benötigt.";
+"Games install in C:\\Vintide Games. Use Vintide to play them. Some games require additional services." = "Spiele werden in C:\\Vintide Games installiert. Starte sie mit Vintide. Einige Spiele benötigen zusätzliche Dienste.";
+"Install games here if Epic shows DP-07." = "Installiere Spiele hier, wenn Epic DP-07 anzeigt.";
+"Install your Epic games here" = "Installiere deine Epic-Spiele hier";
+"Loading your games…" = "Spiele werden geladen…";
+"No matching Windows games." = "Keine passenden Windows-Spiele.";
+"Open Epic sign-in ↗" = "Epic-Anmeldung öffnen ↗";
+"Open your Epic library and install this game again." = "Öffne deine Epic-Bibliothek und installiere dieses Spiel erneut.";
+"Paste the authorizationCode from Epic’s sign-in page." = "Füge den authorizationCode von der Epic-Anmeldeseite ein.";
+"Preparing Epic Library…" = "Epic-Bibliothek wird vorbereitet…";
+"Search your games" = "Spiele durchsuchen";
+"Sign in on Epic’s website and paste the authorizationCode here. Keep it private." = "Melde dich auf der Epic-Website an und füge den authorizationCode hier ein. Halte ihn geheim.";
+"Sign in with Epic" = "Mit Epic anmelden";
+"Sign in with Epic to see your library. Vintide uses Legendary as a background helper and keeps a separate sign-in on this Mac." = "Melde dich bei Epic an, um deine Bibliothek zu sehen. Vintide verwendet Legendary im Hintergrund und speichert eine separate Anmeldung auf diesem Mac.";
+"Sign out" = "Abmelden";
+"Signing out…" = "Abmeldung läuft…";
+"This Epic game has an unsupported identifier." = "Diese Epic-Spiel-ID wird nicht unterstützt.";
+"This game folder contains a link or a conflicting file." = "Dieser Spieleordner enthält einen Link oder eine inkompatible Datei.";
+"Trouble signing in?" = "Probleme bei der Anmeldung?";
+"Update" = "Aktualisieren";
+"Use Epic Library in Vintide to install games." = "Installiere Spiele über die Epic-Bibliothek in Vintide.";

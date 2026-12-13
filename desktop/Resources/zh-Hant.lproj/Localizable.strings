@@ -234,8 +234,8 @@
 "Suggested for this Mac" = "為此 Mac 推薦";
 "Engine installed" = "引擎已安裝";
 "%@ engine download" = "%@ 引擎下載";
-"Wine 11 is an experimental option for Epic download errors." = "Wine 11 是 Epic 下載錯誤的實驗性選項。";
-"If a download fails with DP-07, try Wine Stable in the Epic space. Steam keeps its settings." = "若下載出現 DP-07，請在 Epic 空間試用 Wine Stable。Steam 設定會保留。";
+
+
 "We’ll check for nearby dependencies before opening your file in a new space." = "在新空間開啟檔案前，我們會檢查附近的相依項目。";
 "A starting point for Windows games. You can change these settings in the Steam space." = "Windows 遊戲的起始設定。你可以在 Steam 空間變更。";
 "We prioritize playable Wine reports for your chip when available. Results vary by game." = "若有資料，我們會優先顯示適用於你晶片的 Wine 可玩回報。結果會因遊戲而異。";
@@ -246,7 +246,6 @@
 "Create space and open file" = "建立空間並開啟檔案";
 "Start setup" = "開始設定";
 
-"\n\nIf Epic shows DP-07 when downloading games with Sikarugir 10.0 r8, try a compatible Wine 11 engine. Quit all Windows apps, then open the Sikarugir menu in the sidebar and select “Choose engine…” → Wine Stable (Wine 11). This changes the engine for all spaces." = "\n\n如果 Sikarugir 10.0 r8 下載時 Epic 顯示 DP-07，請嘗試相容的 Wine 11 引擎。結束所有 Windows App，然後開啟側邊欄中的 Sikarugir 選單，選擇「選擇引擎⋯」→ Wine Stable（Wine 11）。此變更會套用至所有空間。";
 " Vintide will set up DXMT graphics for Epic." = " Vintide 將為 Epic 設定 DXMT 圖形。";
 "%@ downloaded" = "%@ 已下載";
 "%@ of %@ · %@" = "%@／%@ · %@";
@@ -284,7 +283,7 @@
 "Steam will download its first update when you open it. Keep the update window open until sign-in appears." = "首次開啟 Steam 時，它會下載更新。請保持更新視窗開啟，直到出現登入畫面。";
 
 "%@ space for %@. %@%@%@" = "%@：%@。%@%@%@";
-"\n\nIf Epic shows DP-07 when downloading games with Sikarugir 10.0 r8, try a compatible Wine 11 engine. Quit Epic and its games, then choose Engine → Wine Stable in the Epic space." = "\n\n如果 Sikarugir 10.0 r8 下載時 Epic 顯示 DP-07，請嘗試相容的 Wine 11 引擎。結束 Epic 和遊戲，然後在 Epic 空間中選擇「引擎」→ Wine Stable。";
+
 "Choose default engine…" = "選擇預設引擎⋯";
 "Couldn’t prepare graphics for %@" = "無法為 %@ 準備圖形。";
 "Downloading %@…" = "正在下載 %@⋯";
@@ -303,7 +302,39 @@
 "Choose DXMT for Epic to start." = "選擇 DXMT 以啟動 Epic。";
 "Couldn’t prepare Wine 11 graphics. Try again." = "無法準備 Wine 11 圖形。請重試。";
 "Epic couldn’t open. Quit Epic and check Engine and Graphics in the Epic space. On supported Macs, use Sikarugir with DXMT." = "Epic 無法開啟。請結束 Epic，並檢查 Epic 空間中的引擎和圖形設定。在支援的 Mac 上，請使用 Sikarugir 和 DXMT。";
-"Experimental for Epic downloads. Vintide prepares a separate copy of Wine with DirectX 11 graphics. Game installs are unverified." = "供 Epic 下載使用的實驗性選項。Vintide 會準備一份獨立的 Wine 副本，並啟用 DirectX 11 圖形。遊戲安裝尚未經過驗證。";
-"Experimental. The launcher can render with DXVK. Game installs are still being tested." = "實驗性選項。啟動器可使用 DXVK 繪製圖形。遊戲安裝仍在測試中。";
-"If Epic blocks a download with DP-07, try Wine 11 + DXVK in this space." = "如果 Epic 因 DP-07 封鎖下載，請在此空間中嘗試 Wine 11 + DXVK。";
+
+
+
 "Vintide will set up DXMT so Epic can use DirectX 11." = "Vintide 將設定 DXMT，讓 Epic 能使用 DirectX 11。";
+
+"Cannot identify this space." = "無法識別此空間。";
+"Connect" = "連線";
+"Connecting to Epic…" = "正在連線至 Epic…";
+"Download games you own straight into this space. This avoids the Windows launcher’s DP-07 folder error." = "將你擁有的遊戲直接下載到此空間。這樣可避免 Windows 啟動器的 DP-07 資料夾錯誤。";
+"Download stopped. Check free space and your connection, then choose Install again to resume." = "下載已停止。請確認可用空間和網路連線，再選擇「安裝」以繼續。";
+"Epic Library" = "Epic 遊戲庫";
+"Epic authorization code" = "Epic 授權碼";
+"Epic couldn’t connect. Check your internet connection or sign in again." = "無法連線至 Epic。請檢查網路連線或重新登入。";
+"Epic couldn’t sign in. Request a fresh code and try again." = "無法登入 Epic。請取得新的代碼再試一次。";
+"Epic couldn’t start the game. Check for an update or reconnect your account in Epic Library." = "Epic 無法啟動遊戲。請檢查是否有更新，或在 Epic 遊戲庫中重新連結帳號。";
+"Epic didn’t provide a playable Windows install. Check whether this game requires another publisher’s launcher." = "Epic 未提供可遊玩的 Windows 安裝檔。請確認此遊戲是否需要其他發行商的啟動器。";
+"Games install in C:\\Vintide Games. Use Vintide to play them. Some games require additional services." = "遊戲會安裝在 C:\\Vintide Games。請使用 Vintide 遊玩。部分遊戲需要其他服務。";
+"Install games here if Epic shows DP-07." = "如果 Epic 顯示 DP-07，請在此安裝遊戲。";
+"Install your Epic games here" = "在此安裝你的 Epic 遊戲";
+"Loading your games…" = "正在載入遊戲…";
+"No matching Windows games." = "沒有符合條件的 Windows 遊戲。";
+"Open Epic sign-in ↗" = "開啟 Epic 登入頁面 ↗";
+"Open your Epic library and install this game again." = "開啟 Epic 遊戲庫，然後重新安裝此遊戲。";
+"Paste the authorizationCode from Epic’s sign-in page." = "請貼上 Epic 登入頁面提供的 authorizationCode。";
+"Preparing Epic Library…" = "正在準備 Epic 遊戲庫…";
+"Search your games" = "搜尋遊戲";
+"Sign in on Epic’s website and paste the authorizationCode here. Keep it private." = "在 Epic 網站登入，並在此貼上 authorizationCode。請妥善保管。";
+"Sign in with Epic" = "使用 Epic 登入";
+"Sign in with Epic to see your library. Vintide uses Legendary as a background helper and keeps a separate sign-in on this Mac." = "登入 Epic 以查看遊戲庫。Vintide 會在背景使用 Legendary 輔助程式，並在此 Mac 上維持獨立登入狀態。";
+"Sign out" = "登出";
+"Signing out…" = "正在登出…";
+"This Epic game has an unsupported identifier." = "此 Epic 遊戲的識別碼不受支援。";
+"This game folder contains a link or a conflicting file." = "此遊戲資料夾包含連結或衝突的檔案。";
+"Trouble signing in?" = "登入時遇到問題？";
+"Update" = "更新";
+"Use Epic Library in Vintide to install games." = "使用 Vintide 中的 Epic 遊戲庫安裝遊戲。";
