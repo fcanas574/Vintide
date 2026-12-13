@@ -8,14 +8,20 @@ enum Compatibility {
         let art: String?
         let year: Int?
         let rating: String?
+        let steamID: UInt32?
+        private struct Source: Decodable { let source, externalId: String }
 
         private enum CodingKeys: String, CodingKey {
-            case id, ref, name, slug, headerImage, coverImage, releaseYear, performanceRating, aggregatedPerformance
+            case id, ref, source, sourceLinks, name, slug, headerImage, coverImage, releaseYear, performanceRating, aggregatedPerformance
         }
 
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
             id = try values.decodeIfPresent(String.self, forKey: .ref) ?? values.decode(String.self, forKey: .id)
+            let links = try values.decodeIfPresent([Source].self, forKey: .sourceLinks)
+            let source = try values.decodeIfPresent(String.self, forKey: .source)
+            let identifier = links?.first { $0.source == "steam" }?.externalId ?? (source == "steam" ? id : nil)
+            steamID = identifier.flatMap { UInt32($0) }.flatMap { $0 > 0 ? $0 : nil }
             name = try values.decodeIfPresent(String.self, forKey: .name) ?? "Untitled game"
             slug = try values.decodeIfPresent(String.self, forKey: .slug)
             art = try values.decodeIfPresent(String.self, forKey: .headerImage) ?? values.decodeIfPresent(String.self, forKey: .coverImage)
@@ -40,6 +46,14 @@ enum Compatibility {
         let translationLayer, graphicsSettings, resolution, softwareVersion, createdAt: String?
         let fps: Double?
 
+        var wineBased: Bool {
+            switch playMethod.uppercased() {
+            case "NATIVE", "PARALLELS": return false
+            case "WINE", "SIKARUGIR": return true
+            default: return ["DXVK", "DXMT", "D3D_METAL"].contains(translationLayer ?? "")
+            }
+        }
+        var playable: Bool { ["EXCELLENT", "VERY_GOOD", "GOOD", "PLAYABLE"].contains(performance) }
         var chip: String {
             chipsetVariant == "BASE" ? chipset : chipset + " " + chipsetVariant.capitalized
         }
@@ -53,6 +67,11 @@ enum Compatibility {
     struct Details: Decodable, Sendable {
         let game: Game
         let reviews: [Report]
+
+        var wineReports: Int { reviews.filter(\.wineBased).count }
+        var wineCount: Int { reviews.filter { $0.wineBased && $0.playable }.count }
+        var nativePlayable: Bool { reviews.contains { $0.playMethod == "NATIVE" && $0.playable } }
+        var virtualPlayable: Bool { reviews.contains { $0.playMethod == "PARALLELS" && $0.playable } }
 
         func filtered(chip: String, method: String, layer: String) -> [Report] {
             reviews.filter { (chip.isEmpty || chip == $0.chip) &&
@@ -92,6 +111,37 @@ enum Compatibility {
     }
 
     static func reports(_ game: Game) async throws -> Details {
+        try await cache.lookup(game)
+    }
+
+    // Cards and the report sheet share in-flight requests. Limit background
+    // lookups so quickly scrolling past covers does not flood the service.
+    private static let cache = ReportCache()
+    private actor ReportCache {
+        private var recent: [String: (Date, Details)] = [:]
+        private var pending: [String: Task<Details, Error>] = [:]
+
+        func lookup(_ game: Game) async throws -> Details {
+            while true {
+                try Task.checkCancellation()
+                if let (date, value) = recent[game.id], date.timeIntervalSinceNow > -600 { return value }
+                if let task = pending[game.id] { return try await task.value }
+                if pending.count < 2 { break }
+                try await Task.sleep(for: .milliseconds(180))
+            }
+            let task = Task { try await loadReports(game) }
+            pending[game.id] = task
+            defer { pending[game.id] = nil }
+            let result = try await task.value
+            if recent.count >= 90, let oldest = recent.min(by: { $0.value.0 < $1.value.0 }) {
+                recent.removeValue(forKey: oldest.key)
+            }
+            recent[game.id] = (Date(), result)
+            return result
+        }
+    }
+
+    private static func loadReports(_ game: Game) async throws -> Details {
         try await fetch(URL(string: games)!.appending(component: game.id))
     }
 }

@@ -4,7 +4,7 @@ private struct Rating: View {
     let value: String
     private var color: Color {
         switch value {
-        case "EXCELLENT", "VERY_GOOD": return .green
+        case "EXCELLENT", "VERY_GOOD": return .teal
         case "GOOD": return .teal
         case "PLAYABLE": return .blue
         case "BARELY_PLAYABLE": return .orange
@@ -52,8 +52,55 @@ private struct CommunityLinks: View {
     }
 }
 
+private struct GameCard: View {
+    let game: Compatibility.Game
+    @State private var reports: Compatibility.Details?
+
+    var body: some View {
+        let wine = (reports?.wineCount ?? 0) > 0
+        VStack(alignment: .leading, spacing: 6) {
+            GameCover(game: game)
+                .overlay(alignment: .bottomLeading) {
+                    HStack(spacing: 4) {
+                        if wine { Label("Wine", systemImage: "checkmark.circle.fill").foregroundStyle(.white).padding(5).background(Color(red: 0.04, green: 0.40, blue: 0.24), in: Capsule()) }
+                        if reports?.nativePlayable == true {
+                            Text("Mac").padding(5).background(.black.opacity(0.8), in: Capsule())
+                        }
+                        if reports?.virtualPlayable == true {
+                            Text("Parallels").padding(5).background(.black.opacity(0.8), in: Capsule())
+                        }
+                    }.foregroundStyle(.white).font(.caption.bold()).padding(6)
+                }
+            Text(game.name).font(.headline).lineLimit(1)
+            HStack {
+                if let rating = reports?.game.rating ?? game.rating { Rating(value: rating) }
+                else { Text("Check reports").font(.caption).foregroundStyle(.secondary) }
+                Spacer()
+                if (reports?.game.steamID ?? game.steamID) != nil {
+                    Text("Steam").font(.caption).foregroundStyle(.secondary)
+                } else if let year = game.year {
+                    Text(String(year)).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(7)
+        .background(.green.opacity(wine ? 0.10 : 0), in: RoundedRectangle(cornerRadius: 17))
+        .overlay(RoundedRectangle(cornerRadius: 17).stroke(.green.opacity(wine ? 0.40 : 0)))
+        .contentShape(Rectangle())
+        .task(id: game.id) {
+            do {
+                try await Task.sleep(for: .milliseconds(320))
+                reports = try await Compatibility.reports(game)
+            } catch { /* The detail sheet offers a retry if lookup failed. */ }
+        }
+    }
+}
+
 struct CompatibilityView: View {
     @Binding var search: String
+    let installed: Set<Launcher>
+    let openLauncher: (Launcher) -> Void
+    @State private var requestedLauncher: Launcher?
     @State private var games = [Compatibility.Game]()
     @State private var next: Int?
     @State private var offset = 0
@@ -72,7 +119,7 @@ struct CompatibilityView: View {
                     Label("MacGamingDB", systemImage: "arrow.up.right.square")
                 }
             }
-            Text("Community reports across Mac setups. Results in Vintide may differ.")
+            Text("Green means someone reported playable results with Wine. Results in Vintide may differ.")
                 .foregroundStyle(.secondary)
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -87,19 +134,10 @@ struct CompatibilityView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if !games.isEmpty {
                         Text(query.isEmpty ? "Community ratings" : "Select a game to check reports").font(.headline)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 16)], spacing: 19) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 196), spacing: 10)], spacing: 19) {
                             ForEach(games) { game in
                                 Button { selected = game } label: {
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        GameCover(game: game)
-                                        Text(game.name).font(.headline).lineLimit(1)
-                                        HStack {
-                                            if let rating = game.rating { Rating(value: rating) }
-                                            else { Text("Check reports").font(.caption).foregroundStyle(.secondary) }
-                                            Spacer()
-                                            if let year = game.year { Text(String(year)).font(.caption).foregroundStyle(.secondary) }
-                                        }
-                                    }.contentShape(Rectangle())
+                                    GameCard(game: game)
                                 }.buttonStyle(.plain).help("View reports for \(game.name)")
                             }
                         }
@@ -142,11 +180,23 @@ struct CompatibilityView: View {
             }
             loading = false
         }
-        .sheet(item: $selected) { game in ReportSheet(game: game) }
+        .sheet(item: $selected, onDismiss: {
+            if let requestedLauncher {
+                self.requestedLauncher = nil
+                openLauncher(requestedLauncher)
+            }
+        }) { game in
+            ReportSheet(installed: installed, choose: { launcher in
+                requestedLauncher = launcher
+                selected = nil
+            }, game: game)
+        }
     }
 }
 
 private struct ReportSheet: View {
+    let installed: Set<Launcher>
+    let choose: (Launcher) -> Void
     let game: Compatibility.Game
     @Environment(\.dismiss) private var dismiss
     @State private var details: Compatibility.Details?
@@ -172,64 +222,66 @@ private struct ReportSheet: View {
                     Link("View on MacGamingDB ↗", destination: (details?.game ?? game).page)
                 }
                 Spacer()
-                Button("Done") { dismiss() }.actionStyle().keyboardShortcut(.cancelAction)
+                Button("Done") { dismiss() }.buttonStyle(.bordered).foregroundStyle(.primary).keyboardShortcut(.cancelAction)
             }
-            Divider()
-            if let details {
-                let reviews = details.reviews
-                let matches = details.filtered(chip: chip, method: method, layer: layer)
-                if !reviews.isEmpty {
-                    HStack {
-                        filter("All chips", reviews.map(\.chip), $chip)
-                        filter("All methods", reviews.map(\.method), $method)
-                        filter("All layers", reviews.compactMap(\.layer), $layer)
-                    }
-                    Text("\(matches.count) of \(reviews.count) community reports").font(.headline)
-                }
-                if matches.isEmpty {
-                    Text(reviews.isEmpty ? "No reports yet for this game." : "No reports match these filters.")
-                        .foregroundStyle(.secondary)
-                    if !reviews.isEmpty {
-                        Button("Clear filters") { chip = ""; method = ""; layer = "" }.actionStyle()
-                    }
-                    Spacer()
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 0) {
-                            ForEach(matches.sorted { ($0.createdAt ?? "") > ($1.createdAt ?? "") }) { report in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        let method = [report.method, report.softwareVersion].compactMap { $0 }.joined(separator: " ")
-                                        Text([report.chip, method, report.layer].compactMap { $0 }.joined(separator: " · "))
-                                            .font(.headline)
-                                        Text([report.resolution, report.graphicsSettings?.capitalized,
-                                              report.createdAt.map { String($0.prefix(10)) }]
-                                            .compactMap { $0 }.joined(separator: " · "))
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    VStack(alignment: .trailing, spacing: 5) {
-                                        if let fps = report.fps { Text("\(fps.formatted()) FPS").font(.headline.monospacedDigit()) }
-                                        Rating(value: report.performance)
-                                    }
-                                }.padding(.vertical, 11)
-                                Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    PlayOptions(game: game, details: details, installed: installed, choose: choose)
+                    if let details {
+                        let reviews = details.reviews
+                        let matches = details.filtered(chip: chip, method: method, layer: layer)
+                        if !reviews.isEmpty {
+                            HStack {
+                                filter("All chips", reviews.map(\.chip), $chip)
+                                filter("All methods", reviews.map(\.method), $method)
+                                filter("All layers", reviews.compactMap(\.layer), $layer)
                             }
-                        }.padding(.trailing, 8)
+                            Text("\(matches.count) of \(reviews.count) community reports").font(.headline)
+                        }
+                        if matches.isEmpty {
+                            Text(reviews.isEmpty ? "No reports yet for this game." : "No reports match these filters.")
+                                .foregroundStyle(.secondary)
+                            if !reviews.isEmpty {
+                                Button("Clear filters") { chip = ""; method = ""; layer = "" }.actionStyle()
+                            }
+                        } else {
+                            LazyVStack(spacing: 0) {
+                                ForEach(matches.sorted { ($0.createdAt ?? "") > ($1.createdAt ?? "") }) { report in
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 5) {
+                                            let method = [report.method, report.softwareVersion].compactMap { $0 }.joined(separator: " ")
+                                            Text([report.chip, method, report.layer].compactMap { $0 }.joined(separator: " · "))
+                                                .font(.headline)
+                                            Text([report.resolution, report.graphicsSettings?.capitalized,
+                                                  report.createdAt.map { String($0.prefix(10)) }]
+                                                .compactMap { $0 }.joined(separator: " · "))
+                                                .font(.caption).foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        VStack(alignment: .trailing, spacing: 5) {
+                                            if let fps = report.fps { Text("\(fps.formatted()) FPS").font(.headline.monospacedDigit()) }
+                                            Rating(value: report.performance)
+                                        }
+                                    }.padding(.vertical, 11).padding(.horizontal, 8)
+                                        .background(.green.opacity(report.wineBased && report.playable ? 0.09 : 0),
+                                                    in: RoundedRectangle(cornerRadius: 10))
+                                    Divider()
+                                }
+                            }
+                        }
+                    } else if failed {
+                        Text("Couldn’t load reports for this game.").foregroundStyle(.secondary)
+                        Button("Retry") { revision += 1 }.actionStyle()
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                }
-            } else if failed {
-                Text("Couldn’t load reports for this game.").foregroundStyle(.secondary)
-                Button("Retry") { revision += 1 }.actionStyle()
-                Spacer()
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                }.padding(.trailing, 6)
             }
             Text("Reports reflect the listed setups. To try a layer, open your space and select Graphics with Sikarugir.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             CommunityLinks(title: game.name)
         }
-        .frame(width: 510, height: 488).padding(24)
+        .frame(width: 520, height: 500).padding(24)
         .task(id: revision) {
             failed = false
             do { details = try await Compatibility.reports(game) }

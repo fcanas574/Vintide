@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.5.5-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.5.6-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -51,8 +51,19 @@ a title to compare individual reports by chip, play method and graphics layer.
 Match the graphics layer to the one selected in your space. Different software versions and settings can affect performance.
 A missing report means the game is untested in this database.
 
+Green **Wine** badges mark at least one community report rated Playable
+or better using Wine or a recognized Wine graphics layer. The overall rating
+can include native Mac and virtual machine results. Open a game to compare the
+reports before buying. Steam and Epic actions lead to an existing space or
+a setup prompt. **Discover** also links to the official Mac downloads for
+the [EA app](https://www.ea.com/ea-app) and [GOG GALAXY](https://www.gog.com/galaxy).
+
 The tab uses [MacGamingDB’s public API](https://github.com/neo773/macgamingdb/blob/master/openapi.json).
-It sends search text as you type and requests the selected game by ID.
+It sends search text as you type and requests reports for visible games by ID.
+Opening a game sends its Steam ID, when available, to Steam for platform and
+launcher details and to [Wikidata](https://www.wikidata.org/) for Epic and
+GOG listings. These community links can be incomplete or outdated. Store
+searches open separately and do not imply that a title is available.
 Cover art loads from Steam or IGDB. Vintide does not upload your library.
 Optional links open Sikarugir discussions on GitHub and a Wine AppDB search
 through DuckDuckGo in your browser.
