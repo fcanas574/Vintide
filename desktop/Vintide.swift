@@ -431,10 +431,7 @@ struct Library: View {
                     if let space = engineSpace {
                         if engineReady && SpaceEngine.choice(space) != nil &&
                             !(space == Launcher.epic.rawValue && wine == Engine.stable.path) {
-                            Button("Use default") {
-                                do { try SpaceEngine.save(nil, for: space); revision += 1; setup = false }
-                                catch { setupMessage = error.localizedDescription }
-                            }.actionStyle()
+                            Button("Use default") { configureWine(wine) }.actionStyle()
                         }
                     } else { Button("Choose local Wine…") { chooseWine() }.actionStyle() }
                     Button(bottles.isEmpty ? localized("Browse first") : localized("Cancel")) { setup = false }.actionStyle()
@@ -466,14 +463,22 @@ struct Library: View {
                 _ = try await execute(["doctor"], wine: path)
                 try Task.checkCancellation()
                 if let space = engineSpace {
-                    if space == Launcher.epic.rawValue && engine == .sikarugir &&
+                    try await SpaceEngine.requireIdle(space)
+                    if space == Launcher.epic.rawValue && path == Engine.sikarugir.path &&
                        GraphicsLayer.dxmt.available && GraphicsStore.selected(space) == .standard {
                         activity = "Preparing DXMT for Epic…"
                         try await GraphicsStore.set(.dxmt, for: space)
                     }
-                    try SpaceEngine.save(engine, for: space)
+                    try SpaceEngine.save(candidate == nil ? engine : nil, for: space)
                     revision += 1
-                } else { wine = path }
+                } else {
+                    if path != wine {
+                        for space in bottles where SpaceEngine.choice(space) == nil {
+                            try await SpaceEngine.requireIdle(space)
+                        }
+                    }
+                    wine = path
+                }
                 if !engineReady && wine.isEmpty { wine = engine == .wineDXVK ? Engine.stable.path : path }
                 engineReady = true
                 setup = false
@@ -662,6 +667,7 @@ struct Library: View {
                 engineReady = true
                 if let launcher {
                     if repair {
+                        try await SpaceEngine.requireIdle(launcher.rawValue)
                         if plan.engine == .sikarugir { try await GraphicsStore.set(plan.graphics, for: launcher.rawValue) }
                         try SpaceEngine.save(plan.engine, for: launcher.rawValue)
                         revision += 1
