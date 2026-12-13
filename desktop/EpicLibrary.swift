@@ -1,0 +1,213 @@
+import Foundation
+
+// Download through Epic's servers on macOS. The Windows launcher's directory
+// authorization step can report DP-07 even after it has created the folder.
+struct EpicLibrary: Sendable, Identifiable {
+    var id: URL { prefix }
+    struct Game: Decodable, Identifiable, Sendable {
+        let app_name, app_title: String
+        var id: String { app_name }
+        var title: String { app_title }
+    }
+
+    struct Installed: Decodable {
+        let app_name, title, install_path, executable: String
+        let platform: String?
+        let is_dlc: Bool?
+    }
+
+    static let space = Launcher.epic.rawValue
+    private static let home = URL.applicationSupportDirectory.appending(path: "Vintide/Epic")
+    static let package: Package = {
+        #if arch(arm64)
+        let arch = "arm64"
+        let digest = "fce325ca0c6c7edd7aaed559ed3f09772689f7f259965ca9ba5fb90f4b5108eb"
+        #else
+        let arch = "x86_64"
+        let digest = "c1515b989ce1c844cb3254c39562bb2d5cdac9e694ba2209f5a9a92f4a8f6b76"
+        #endif
+        return Package(file: "legendary-0.20.43-" + arch,
+            source: URL(string: "https://github.com/Heroic-Games-Launcher/legendary/releases/download/0.20.43/legendary_macOS_" + arch)!,
+            digest: digest)
+    }()
+    let prefix, games, profile: URL
+
+    private let helper: @Sendable () async throws -> URL
+
+    init(root: URL = SpaceStorage.root, home: URL = EpicLibrary.home,
+         helper: @escaping @Sendable () async throws -> URL = { try await EpicLibrary.prepare() }) throws {
+        self.helper = helper
+        prefix = try SpaceStorage.checkedSpace(Self.space, under: root).resolvingSymlinksInPath()
+        games = prefix.appending(path: "drive_c/Vintide Games")
+        // Isolate sign-in and install records from Wine, other clients and recreated spaces.
+        let attrs = try FileManager.default.attributesOfItem(atPath: prefix.path)
+        guard let node = attrs[.systemFileNumber] as? NSNumber else { throw SetupError(localized("Cannot identify this space.")) }
+        profile = home.appending(component: "Library-" + node.stringValue)
+    }
+
+    var connected: Bool { FileManager.default.fileExists(atPath: profile.appending(path: "user.json").path) }
+
+    static func valid(_ id: String) -> Bool {
+        id.range(of: #"\A[A-Za-z0-9_][A-Za-z0-9._-]{0,159}\z"#, options: .regularExpression) != nil
+    }
+
+    func folder(_ id: String) throws -> URL {
+        guard Self.valid(id) else { throw SetupError(localized("This Epic game has an unsupported identifier.")) }
+        let path = games.appending(component: id)
+        for url in [games, path] {
+            if let info = try? FileManager.default.attributesOfItem(atPath: url.path),
+               info[.type] as? FileAttributeType != .typeDirectory {
+                throw SetupError(localized("This game folder contains a link or a conflicting file."))
+            }
+        }
+        return path
+    }
+
+    private func records() throws -> [String: Installed] {
+        let path = profile.appending(path: "installed.json")
+        guard FileManager.default.fileExists(atPath: path.path) else { return [:] }
+        return try JSONDecoder().decode([String: Installed].self, from: Data(contentsOf: path))
+    }
+
+    func installed() -> [LibraryApp] {
+        guard let entries = try? records() else { return [] }
+        return entries.compactMap { id, item in
+            guard item.app_name == id, item.platform == "Windows", item.is_dlc != true,
+                  let base = try? folder(id), item.install_path == base.path else { return nil }
+            let relative = item.executable.replacingOccurrences(of: "\\", with: "/")
+            let file = base.appending(path: relative).resolvingSymlinksInPath().standardizedFileURL
+            guard file.path.hasPrefix(base.path + "/"), file.pathExtension.lowercased() == "exe",
+                  (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
+            return LibraryApp(title: item.title, icon: file, file: file, launcher: .epic, epicID: id)
+        }
+    }
+
+    static func prepare() async throws -> URL {
+        let fm = FileManager.default
+        let binary = home.appending(component: package.file)
+        if !fm.fileExists(atPath: binary.path) {
+            let stage = home.appending(component: UUID().uuidString)
+            try fm.createDirectory(at: stage, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            defer { try? fm.removeItem(at: stage) }
+            let temp = try await package.download(into: stage)
+            try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: temp.path)
+            try fm.moveItem(at: temp, to: binary)
+        }
+        try package.verify(binary)
+        return binary
+    }
+
+    func installArguments(_ id: String) throws -> [String] {
+        let path = try folder(id)
+        // Updates reuse the recorded path even when --base-path is supplied.
+        if let prior = try records()[id], prior.install_path != path.path || prior.app_name != id {
+            throw SetupError(localized("This game folder contains a link or a conflicting file."))
+        }
+        return ["-y", "install", id, "--platform", "Windows", "--base-path", games.path,
+                "--game-folder", path.lastPathComponent, "--skip-dlcs", "--skip-sdl", "--max-workers", "4"]
+    }
+
+    func install(_ game: Game, progress: @escaping @Sendable (Double) -> Void) async throws {
+        let args = try installArguments(game.id)
+        try FileManager.default.createDirectory(at: games, withIntermediateDirectories: true)
+        _ = try await run(args, progress: progress)
+        guard installed().contains(where: { $0.epicID == game.id }) else {
+            throw SetupError(localized("Epic didn’t provide a playable Windows install. Check whether this game requires another publisher’s launcher."))
+        }
+    }
+
+    func list() async throws -> [Game] {
+        let output = try await run(["list", "--platform", "Windows", "--json"])
+        return try JSONDecoder().decode([Game].self, from: output).filter { Self.valid($0.id) }
+    }
+
+    func signIn(_ value: String) async throws {
+        guard let code = Self.code(value) else { throw SetupError(localized("Paste the authorizationCode from Epic’s sign-in page.")) }
+        _ = try await run(["auth", "--disable-webview"], input: code)
+        guard connected else { throw SetupError(localized("Epic couldn’t sign in. Request a fresh code and try again.")) }
+    }
+
+    static func code(_ input: String) -> String? {
+        let json = try? JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any]
+        let code = (json?["authorizationCode"] as? String ?? input).trimmingCharacters(in: .whitespacesAndNewlines)
+        return code.range(of: #"\A[A-Za-z0-9_-]{16,256}\z"#, options: .regularExpression) == nil ? nil : code
+    }
+
+    func disconnect() async throws {
+        _ = try await run(["auth", "--delete"])
+    }
+
+    func launch(_ app: LibraryApp, wine: String) async throws {
+        guard let id = app.epicID, installed().contains(where: { $0.epicID == id && $0.file == app.file })
+        else { throw SetupError(localized("Open your Epic library and install this game again.")) }
+        var env = [String: String]()
+        if wine == Engine.sikarugir.path {
+            try GraphicsStore.configure(&env, args: ["run", Self.space, app.file.path])
+            env["DYLD_LIBRARY_PATH"] = env["VINTIDE_ENGINE_LIBS"]
+        }
+        let binary = env["VINTIDE_WINE"] ?? (wine.isEmpty ? "wine" : wine)
+        _ = try await run(["launch", id, "--wine", binary, "--wine-prefix", prefix.path], extra: env)
+    }
+
+    static func percent(_ line: String) -> Double? {
+        guard let range = line.range(of: #"\b[0-9]{1,3}(?:\.[0-9]+)?%"#, options: .regularExpression),
+              let value = Double(line[range].dropLast()), value <= 100 else { return nil }
+        return value
+    }
+
+    private func run(_ args: [String], input: String? = nil, extra: [String: String] = [:],
+                     progress: (@Sendable (Double) -> Void)? = nil) async throws -> Data {
+        let binary = try await helper()
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let process = Process()
+        var env = ProcessInfo.processInfo.environment
+        env["LEGENDARY_CONFIG_PATH"] = profile.path
+        env["BROWSER"] = "/usr/bin/true"
+        env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + (env["PATH"] ?? "/usr/bin:/bin")
+        env.merge(extra) { _, new in new }
+        process.environment = env
+        process.executableURL = binary
+        process.arguments = args
+        process.currentDirectoryURL = profile
+        let stdout = Pipe(), stderr = Pipe(), stdin = Pipe()
+        // Never pass sign-in codes on the command line or persist helper output.
+        process.standardInput = stdin
+        process.standardOutput = args.first == "list" ? stdout : FileHandle.nullDevice
+        process.standardError = progress == nil ? FileHandle.nullDevice : stderr
+        try Task.checkCancellation()
+        try process.run()
+        if let input { try stdin.fileHandleForWriting.write(contentsOf: Data((input + "\n").utf8)) }
+        try stdin.fileHandleForWriting.close()
+        let output = await withTaskCancellationHandler {
+            await Task.detached {
+                var result = Data()
+                if args.first == "list" { result = stdout.fileHandleForReading.readDataToEndOfFile() }
+                if let progress {
+                    var buffer = ""
+                    while true {
+                        let chunk = stderr.fileHandleForReading.availableData
+                        if chunk.isEmpty { break }
+                        buffer += String(decoding: chunk, as: UTF8.self)
+                        while let end = buffer.firstIndex(where: \.isNewline) {
+                            if let value = Self.percent(String(buffer[..<end])) { progress(value) }
+                            buffer.removeSubrange(...end)
+                        }
+                    }
+                }
+                process.waitUntilExit()
+                return result
+            }.value
+        } onCancel: {
+            if process.isRunning { process.interrupt() }
+        }
+        try Task.checkCancellation()
+        guard process.terminationStatus == 0 else {
+            switch args.first {
+            case "launch": throw SetupError(localized("Epic couldn’t start the game. Check for an update or reconnect your account in Epic Library."))
+            case "-y": throw SetupError(localized("Download stopped. Check free space and your connection, then choose Install again to resume."))
+            default: throw SetupError(localized("Epic couldn’t connect. Check your internet connection or sign in again."))
+            }
+        }
+        return output
+    }
+}

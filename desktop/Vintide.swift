@@ -74,6 +74,7 @@ struct Library: View {
     @State private var selected: String? = "@catalog"
     @State private var engine = Engine.available.first ?? .stable
     @AppStorage("welcomeSeen") private var welcomeSeen = false
+    @State private var epicLibrary: EpicLibrary?
     @State private var guided = false
     @State private var firstFile: URL?
     @State private var firstLauncher: Launcher?
@@ -241,6 +242,12 @@ struct Library: View {
                 }.padding(24).frame(width: 380)
             }
         }
+        .sheet(item: $epicLibrary, onDismiss: { revision += 1 }) { library in
+            EpicLibraryView(library: library) { app in
+                runApp(LaunchRequest(space: EpicLibrary.space, app: app.file, installers: []),
+                       with: [], game: app)
+            }
+        }
         .sheet(item: $review) { request in
             DependencySheet(request: request) { installers in
                 review = nil
@@ -302,9 +309,7 @@ struct Library: View {
                 : localized("Follow the installer prompts and keep the default folder.")
             let graphics = useEpicMetal(item) && installedLaunchers[item] == nil
                 ? localized(" Vintide will set up DXMT graphics for Epic.") : ""
-            let downloadTip = item == .epic && path(for: item.rawValue) == Engine.sikarugir.path
-                ? localized("\n\nIf Epic shows DP-07 when downloading games with Sikarugir 10.0 r8, try a compatible Wine 11 engine. Quit Epic and its games, then choose Engine → Wine Stable in the Epic space.")
-                : ""
+            let downloadTip = item == .epic ? " " + localized("Use Epic Library in Vintide to install games.") : ""
             Text(localized("%@ space for %@. %@%@%@", action, item.rawValue, instructions, graphics, downloadTip))
         }
         .onChange(of: selected) { _ in
@@ -398,7 +403,7 @@ struct Library: View {
                 }
                 if engineSpace == Launcher.epic.rawValue {
                     if engine == .wineDXVK {
-                        Text(localized("Experimental for Epic downloads. Vintide prepares a separate copy of Wine with DirectX 11 graphics. Game installs are unverified."))
+                        Text(localized("Use Epic Library in Vintide to install games."))
                     } else if GraphicsLayer.dxmt.available && GraphicsStore.selected(Launcher.epic.rawValue) == .standard {
                         Text(localized("Vintide will set up DXMT so Epic can use DirectX 11."))
                     }
@@ -759,11 +764,14 @@ struct Library: View {
                     }
                 }.actionStyle().help("Choose graphics for this space")
             }
-            if bottle == Launcher.epic.rawValue && (needsEpicRepair || path(for: bottle) == Engine.sikarugir.path) {
-                Button(needsEpicRepair ? "Set up DirectX 11 for Epic…" : "Download error DP-07? Try Wine 11 + DXVK…") {
-                    showSetup(space: bottle)
-                    if Engine.available.contains(.stable) { engine = .wineDXVK }
-                }.actionStyle().disabled(running > 0 || Engine.available.isEmpty)
+            if bottle == EpicLibrary.space {
+                HStack {
+                    Button {
+                        do { epicLibrary = try EpicLibrary() }
+                        catch { notice = error.localizedDescription }
+                    } label: { Label("Epic Library", systemImage: "arrow.down.circle") }.actionStyle(primary: true)
+                    Text("Install games here if Epic shows DP-07.").font(.callout).foregroundStyle(.secondary)
+                }
             }
             if let item = Launcher(rawValue: bottle), installedLaunchers[item] == nil && !scanning {
                 HStack {
@@ -856,7 +864,7 @@ struct Library: View {
         let bottle = request.space
         let wine = path(for: bottle)
         let openingEpic = request.app.lastPathComponent.lowercased() == Launcher.epic.executable || game?.launcher == .epic
-        if openingEpic && bottle == Launcher.epic.rawValue && needsEpicRepair {
+        if openingEpic && game?.epicID == nil && bottle == Launcher.epic.rawValue && needsEpicRepair {
             if running == 0 { showSetup(space: bottle) }
             else { notice = "Quit Epic and its games before changing the engine." }
             return
@@ -876,11 +884,20 @@ struct Library: View {
                 }
             }
             do {
+                if let game, game.epicID != nil {
+                    let library = try EpicLibrary()
+                    try? await MouseRecovery.prepare(library.prefix) { command in
+                        try await execute(["exec", bottle] + command, wine: wine)
+                    }
+                    try await library.launch(game, wine: wine)
+                    return
+                }
                 _ = try await execute(game?.command(in: bottle) ?? ["run", bottle, request.app.path], wine: wine)
                 if Launcher(rawValue: bottle) != nil { await reload() }
                 else if selected == bottle { revision += 1 }
             } catch {
-                if openingEpic && game == nil {
+                if game?.epicID != nil { notice = error.localizedDescription }
+                else if openingEpic && game == nil {
                     notice = localized("Epic couldn’t open. Quit Epic and check Engine and Graphics in the Epic space. On supported Macs, use Sikarugir with DXMT.")
                 } else if let game, let service = game.service {
                     notice = localized("Couldn’t start %@ through %@. Open %@ in this space, sign in and try launching the game from its library.", game.title, service, service)

@@ -231,12 +231,8 @@ struct Welcome: View {
                                 Text(localized("%@ · %@ · %@", plan.engine.rawValue, plan.graphics.rawValue, download))
                             }
                             if launcher == .epic {
-                                if plan.engine == .wineDXVK {
-                                    Text(localized("Experimental. The launcher can render with DXVK. Game installs are still being tested."))
-                                } else {
-                                    Text(plan.graphics == .standard ? localized("Choose DXMT for Epic to start.") :
-                                        localized("If Epic blocks a download with DP-07, try Wine 11 + DXVK in this space."))
-                                }
+                                Text(plan.graphics == .standard ? localized("Choose DXMT for Epic to start.") :
+                                    localized("Use Epic Library in Vintide to install games."))
                             } else if file != nil {
                                 Text("We’ll check for nearby dependencies before opening your file in a new space.")
                             } else {

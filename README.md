@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.6.1-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.6.2-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -39,7 +39,7 @@ open target/build.noindex/Vintide.app
 1. Search for a game or choose **Steam**, **Epic Games** or **Windows file…**. Use **I haven’t bought it yet** to compare editions and check for a native Mac version.
 2. Review the suggestion or open **Customize**. For Steam, Vintide favors graphics layers from playable Wine reports on the same chip, then considers other chips. When reports are missing, it starts with DXMT where supported. Epic starts with DXMT on supported Macs. Local Windows files start with Wine Stable.
 3. Choose **Start setup**. Vintide downloads and verifies the engine and graphics files, creates a space and checks launcher dependencies. Follow any Microsoft or launcher prompts. Use **Show installer** to bring a window forward.
-4. Open the launcher, let it update, then sign in and install the game from your library. Vintide never buys a game for you. Community reports are estimates.
+4. For Steam, let the launcher update, then sign in and install your game. For Epic, choose **Epic Library** in the space and sign in there. Vintide never buys a game for you. Community reports are estimates.
 
 Reopen **Guided setup** from **Discover**. Existing spaces retain their settings.
 Use **Engine** inside a space to change just that space. The gear menu’s
@@ -95,16 +95,24 @@ installations on supported Macs.
 
 ### Epic Games Launcher
 
-Start with **Sikarugir + DXMT**. If you see a DP-07 download error, fully
-quit Epic (including the tray icon) and its games. In the Epic space, choose
-**Engine → Wine 11 + DXVK**, then reopen the launcher. You can switch back
-with the same menu. Steam and your default Wine installation stay unchanged.
+If the Windows launcher shows **DP-07**, open the **Epic Games Launcher**
+space in Vintide and choose **Epic Library**. Sign in with Epic, find a
+Windows game you own, and choose **Install**. Choose **Install** again to
+resume an interrupted download. Use **Play** or **Update** in Vintide.
 
-This experimental option pairs a private copy of Wine Stable 11 with the
-64-bit Direct3D 10 and 11 components from [DXVK for macOS](https://github.com/Gcenx/DXVK-macOS).
-On an M5, the stock engine failed to create Epic’s Direct3D device. The
-combined build initialized Direct3D 11 and rendered the updater. A full game
-download and the effect on DP-07 still need verification.
+This experimental path downloads directly to `C:\Vintide Games` in the space.
+It skips the launcher's folder check. A real game download still needs
+verification. Some titles require additional services or another launcher.
+
+On first use, Vintide downloads and verifies
+[Legendary 0.20.43](https://github.com/Heroic-Games-Launcher/legendary/releases/tag/0.20.43)
+as a background helper. Its Epic sign-in is separate from the Windows launcher.
+Choose **Sign out** in Epic Library to disconnect it.
+
+For launcher graphics, start with **Sikarugir + DXMT**. The experimental
+**Wine 11 + DXVK** option uses a private copy of Wine Stable 11 and
+[DXVK for macOS](https://github.com/Gcenx/DXVK-macOS). Both configurations
+have shown DP-07 in testing.
 
 ### Opening other Windows apps
 

@@ -6,6 +6,7 @@ struct LibraryApp: Identifiable, Sendable {
     let file: URL
     var launcher: Launcher? = nil
     var arguments: [String] = []
+    var epicID: String?
     var service: String? { launcher.map { $0 == .epic ? "Epic" : "Steam" } }
     var id: String { file.path + "\n" + arguments.joined(separator: "\n") }
 
@@ -49,6 +50,11 @@ enum AppLibrary {
                 excluded += games.map { $0.folder.path + "/" }
                 result += games.map(\.app)
             }
+        }
+        if drive.deletingLastPathComponent().lastPathComponent == EpicLibrary.space,
+           let library = try? EpicLibrary(root: drive.deletingLastPathComponent().deletingLastPathComponent()) {
+            result += library.installed()
+            excluded.append(library.games.path + "/")
         }
         let launchers = Set(result.map(\.file))
         for file in files where !launchers.contains(file) && !helper(file) &&

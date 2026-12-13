@@ -29,7 +29,7 @@ def read_table(locale):
 
 
 english, english_dupes, _ = read_table("en")
-errors = 0
+errors = sum(english_dupes.values())
 print(f"English source keys: {len(english)} ({sum(english_dupes.values())} duplicate entries)")
 for key, count in english_dupes.items():
     print(f"  English duplicate ({count} extra): {key!r}")
@@ -70,6 +70,7 @@ for locale in locales:
     extra = sorted(table.keys() - english.keys())
     format_errors = [key for key in english.keys() & table.keys()
                      if Counter(FORMAT.findall(key)) != Counter(FORMAT.findall(table[key]))]
+    errors += len(missing) + len(extra) + sum(duplicates.values())
     coverage = (len(english) - len(missing)) / max(1, len(english)) * 100
     print(f"{locale}: {len(english) - len(missing)}/{len(english)} keys ({coverage:.1f}%), "
           f"{len(missing)} missing, {len(extra)} extra, {sum(duplicates.values())} duplicates, "

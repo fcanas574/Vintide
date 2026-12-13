@@ -9,6 +9,7 @@ struct CatalogTests {
         precondition(InstallerWindow(file: URL(filePath: "SteamSetup.exe")) == nil)
         try await checkSpaceFiles()
         try checkLibrary()
+        try await checkEpicLibrary()
         try checkCompatibility()
         try checkStores()
         try await checkMouseRecovery()
@@ -212,6 +213,86 @@ struct CatalogTests {
         precondition(stores.epic == nil && stores.gog == nil)
         let unknown = try decoder.decode(Compatibility.Game.self, from: Data(#"{"source":"igdb","ref":"42","name":"Test"}"#.utf8))
         precondition(unknown.steamID == nil)
+    }
+
+    static func checkEpicLibrary() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let prefix = root.appending(component: EpicLibrary.space)
+        try fm.createDirectory(at: prefix.appending(path: "drive_c"), withIntermediateDirectories: true)
+        try Data().write(to: prefix.appending(path: ".vintide"))
+        // Exercise the real process and pipe handling without an account or network.
+        let mock = root.appending(component: "test-helper")
+        let script = #"""
+        #!/bin/sh
+        set -eu
+        test . -ef "$LEGENDARY_CONFIG_PATH"
+        case "$1 $2" in
+          "auth --disable-webview")
+            test "$#" = 2
+            read -r code
+            test "$code" = 0123456789abcdef0123456789abcdef
+            echo '{}' > user.json ;;
+          "list --platform")
+            test -f user.json
+            echo '[{"app_name":"Game-123","app_title":"My Game"}]' ;;
+          "-y install")
+            test "$3" = Game-123
+            test "$7/$9" = "$(dirname "$(dirname "$7")")/drive_c/Vintide Games/Game-123"
+            mkdir -p "$7/$9/bin"
+            touch "$7/$9/bin/Test.exe"
+            echo 'Progress: 42.61%' >&2
+            printf '{"Game-123":{"app_name":"Game-123","title":"My Game","install_path":"%s","executable":"bin/Test.exe","platform":"Windows"}}' "$7/$9" > installed.json ;;
+          "launch Game-123")
+            test "$3" = --wine && test "$4" = "/test engine/wine" || exit 1
+            test "$5" = --wine-prefix
+            test -f "$6/drive_c/Vintide Games/Game-123/bin/Test.exe" ;;
+          "auth --delete") rm user.json ;;
+          *) exit 1 ;;
+        esac
+        """#
+        try script.write(to: mock, atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: mock.path)
+        let library = try EpicLibrary(root: root, home: root, helper: { mock })
+        try fm.createDirectory(at: library.profile, withIntermediateDirectories: true)
+        let id = "Game-123"
+        let game = try library.folder(id)
+        try await library.signIn("0123456789abcdef0123456789abcdef")
+        precondition(library.connected)
+        let owned = try await library.list()
+        precondition(owned.count == 1 && owned[0].id == id)
+        try await library.install(owned[0]) { precondition($0 == 42.61) }
+        guard let installed = library.installed().first else { fatalError("Missing game") }
+        try await library.launch(installed, wine: "/test engine/wine")
+        try await library.disconnect()
+        precondition(!library.connected)
+        let executable = game.appending(path: "bin/Test.exe")
+        try Data().write(to: executable)
+        for invalid in ["", "..", "../Other", "/tmp", "-y", "Name\n", "a\\b"] {
+            precondition(!EpicLibrary.valid(invalid))
+        }
+        let args = try library.installArguments(id)
+        precondition(args.contains("Windows") && args.contains(library.games.path) && args.contains("--skip-dlcs"))
+        precondition(!args.contains("--force"))
+        let fixture = [id: ["app_name": id, "title": "My Game", "install_path": game.path,
+                           "executable": "bin\\Test.exe", "platform": "Windows"]]
+        try JSONSerialization.data(withJSONObject: fixture).write(to: library.profile.appending(path: "installed.json"))
+        precondition(library.installed().first?.epicID == id)
+        try fm.removeItem(at: executable)
+        try fm.createSymbolicLink(at: executable, withDestinationURL: prefix.appending(path: ".vintide"))
+        precondition(library.installed().isEmpty)
+        try fm.createSymbolicLink(at: library.games.appending(component: "Redirect"), withDestinationURL: root)
+        precondition((try? library.installArguments("Redirect")) == nil)
+        var redirected = fixture
+        redirected[id]?["install_path"] = root.path
+        try JSONSerialization.data(withJSONObject: redirected).write(to: library.profile.appending(path: "installed.json"))
+        precondition((try? library.installArguments(id)) == nil)
+        let sample = "0123456789abcdef0123456789abcdef"
+        precondition(EpicLibrary.code("{\"authorizationCode\":\"\(sample)\"}") == sample)
+        precondition(EpicLibrary.code("wrong\ncode") == nil)
+        precondition(EpicLibrary.percent("Progress: 42.61% (55/129)") == 42.61)
+        precondition(EpicLibrary.percent("Progress: 111%") == nil)
     }
 
     static func checkLibrary() throws {
