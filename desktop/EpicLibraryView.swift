@@ -9,7 +9,7 @@ import WebKit
     @Published var loaded = false
     @Published var task: Task<Void, Never>?
     @Published var status = ""
-    @Published var progress: Double?
+    @Published var progress = EpicLibrary.Transfer()
     @Published var failure: String?
     @Published var downloading: String?
     private var profile: URL?
@@ -30,7 +30,7 @@ import WebKit
     func work(_ library: EpicLibrary, _ message: String, action: @escaping @MainActor () async throws -> Void) {
         guard task == nil else { return }
         failure = nil
-        progress = nil
+        progress = EpicLibrary.Transfer()
         status = message
         task = Task {
             defer {
@@ -60,15 +60,17 @@ import WebKit
         })
     }
 
+    private func report(_ transfer: EpicLibrary.Transfer, for id: String) {
+        if downloading == id { progress = transfer }
+    }
+
     func install(_ game: EpicLibrary.Game, in library: EpicLibrary) {
         guard task == nil else { return }
         downloading = game.id
         work(library, localized("Downloading %@", game.title)) {
             defer { self.readInstalled(library) }
             try await library.install(game) { [weak self] value in
-                Task { @MainActor in
-                    if self?.downloading == game.id { self?.progress = value }
-                }
+                await self?.report(value, for: game.id)
             }
         }
     }
@@ -105,10 +107,20 @@ struct EpicLibraryView: View {
             if session.task != nil {
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(session.status).font(.headline).lineLimit(1)
-                        ProgressView(value: session.progress, total: 100).progressViewStyle(.linear)
+                        ViewThatFits(in: .horizontal) {
+                            HStack {
+                                Text(session.status).font(.headline).fixedSize()
+                                Spacer()
+                                transferDetails.fixedSize()
+                            }
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(session.status).font(.headline).lineLimit(1)
+                                transferDetails
+                            }
+                        }
+                        ProgressView(value: session.progress.percent, total: 100).progressViewStyle(.linear)
                     }
-                    if let value = session.progress {
+                    if let value = session.progress.percent {
                         Text(value / 100, format: .percent.precision(.fractionLength(0))).monospacedDigit()
                     }
                     Button("Cancel") { session.task?.cancel() }.actionStyle()
@@ -165,6 +177,12 @@ struct EpicLibraryView: View {
                     if !manual { Button("Trouble signing in?") { manual = true }.buttonStyle(.link) }
                 }
             }.padding(18).frame(width: 560, height: 500)
+        }
+    }
+
+    @ViewBuilder private var transferDetails: some View {
+        if !session.progress.details.isEmpty {
+            Text(verbatim: session.progress.details).monospacedDigit().foregroundStyle(.secondary)
         }
     }
 

@@ -136,7 +136,7 @@ struct EpicLibrary: Sendable, Identifiable {
                 "--game-folder", path.lastPathComponent, "--skip-dlcs", "--skip-sdl", "--max-workers", "4"]
     }
 
-    func install(_ game: Game, progress: @escaping @Sendable (Double) -> Void) async throws {
+    func install(_ game: Game, progress: @escaping @Sendable (Transfer) async -> Void) async throws {
         let args = try installArguments(game.id)
         try FileManager.default.createDirectory(at: games, withIntermediateDirectories: true)
         _ = try await run(args, progress: progress)
@@ -178,14 +178,47 @@ struct EpicLibrary: Sendable, Identifiable {
         _ = try await run(["launch", id, "--wine", binary, "--wine-prefix", prefix.path], extra: env)
     }
 
-    static func percent(_ line: String) -> Double? {
-        guard let range = line.range(of: #"\b[0-9]{1,3}(?:\.[0-9]+)?%"#, options: .regularExpression),
-              let value = Double(line[range].dropLast()), value <= 100 else { return nil }
-        return value
+    struct Transfer: Sendable, Equatable {
+        var percent: Double?
+        var downloadedMiB: Double?
+        var totalMiB: Double?
+        var speedMiB: Double?
+
+        // The helper also prints compression percentages, disk writes and
+        // decompressed throughput. Only count bytes transferred over the network.
+        mutating func read(_ line: String) {
+            if let match = line.firstMatch(of: #/\bProgress:\s*([0-9]+(?:\.[0-9]+)?)%/#),
+               let value = Double(match.1), value <= 100 {
+                percent = value
+            } else if let match = line.firstMatch(of: #/\bDownload size:\s*([0-9]+(?:\.[0-9]+)?) MiB/#) {
+                totalMiB = Double(match.1)
+            } else if let match = line.firstMatch(of: #/\bDownloaded:\s*([0-9]+(?:\.[0-9]+)?) MiB/#) {
+                downloadedMiB = Double(match.1)
+            } else if let match = line.firstMatch(of: #/\bDownload\s*-\s*([0-9]+(?:\.[0-9]+)?) MiB/s/#) {
+                speedMiB = Double(match.1)
+            }
+        }
+
+        var details: String {
+            func size(_ mib: Double) -> String {
+                let mb = mib * 1.048576
+                let (value, unit) = mb >= 1000 ? (mb / 1000, "GB") :
+                    mb > 0 && mb < 1 ? (mb * 1000, "KB") : (mb, "MB")
+                return value.formatted(.number.precision(.fractionLength(0...(unit == "GB" ? 2 : 1)))) + " " + unit
+            }
+            var parts = [String]()
+            if let totalMiB {
+                parts.append(size(downloadedMiB ?? 0) + " / " + size(totalMiB))
+            } else if let downloadedMiB {
+                parts.append(size(downloadedMiB))
+            }
+            if let speedMiB { parts.append(size(speedMiB) + "/s") }
+            return parts.joined(separator: "  ·  ")
+        }
     }
 
     private func run(_ args: [String], input: String? = nil, extra: [String: String] = [:],
-                     progress: (@Sendable (Double) -> Void)? = nil) async throws -> Data {
+                     progress: (@Sendable (Transfer) async -> Void)? = nil) async throws -> Data {
         let binary = try await helper()
         try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let process = Process()
@@ -217,14 +250,17 @@ struct EpicLibrary: Sendable, Identifiable {
                 if args.first == "list" { result = stdout.fileHandleForReading.readDataToEndOfFile() }
                 if let progress {
                     var buffer = ""
+                    var transfer = Transfer()
                     while true {
                         let chunk = stderr.fileHandleForReading.availableData
                         if chunk.isEmpty { break }
                         buffer += String(decoding: chunk, as: UTF8.self)
+                        let previous = transfer
                         while let end = buffer.firstIndex(where: \.isNewline) {
-                            if let value = Self.percent(String(buffer[..<end])) { progress(value) }
+                            transfer.read(String(buffer[..<end]))
                             buffer.removeSubrange(...end)
                         }
+                        if transfer != previous { await progress(transfer) }
                     }
                 }
                 for await _ in finished {}

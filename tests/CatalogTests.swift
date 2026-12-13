@@ -236,7 +236,10 @@ struct CatalogTests {
             test "$7/$9" = "$(dirname "$(dirname "$7")")/drive_c/Vintide Games/Game-123"
             mkdir -p "$7/$9/bin"
             touch "$7/$9/bin/Test.exe"
-            echo 'Progress: 42.61%' >&2
+            echo 'Download size: 100.00 MiB (Compression savings: 61.0%)' >&2
+            echo '= Progress: 42.61% (55/129)' >&2
+            echo ' - Downloaded: 40.00 MiB, Written: 63.00 MiB' >&2
+            printf ' + Download\t- 7.50 MiB/s (raw) / 11.20 MiB/s (decompressed)\n' >&2
             printf '{"Game-123":{"app_name":"Game-123","title":"My Game","install_path":"%s","executable":"bin/Test.exe","platform":"Windows"}}' "$7/$9" > installed.json ;;
           "launch Game-123")
             test "$3" = --wine && test "$4" = "/test engine/wine" || exit 1
@@ -273,7 +276,15 @@ struct CatalogTests {
         precondition(library.connected)
         let owned = try await library.list()
         precondition(owned.count == 1 && owned[0].id == id)
-        try await library.install(owned[0]) { precondition($0 == 42.61) }
+        actor Capture {
+            var latest = EpicLibrary.Transfer()
+            func record(_ value: EpicLibrary.Transfer) { latest = value }
+        }
+        let capture = Capture()
+        try await library.install(owned[0]) { await capture.record($0) }
+        let latest = await capture.latest
+        precondition(latest == EpicLibrary.Transfer(percent: 42.61, downloadedMiB: 40, totalMiB: 100, speedMiB: 7.5))
+        precondition(latest.details.contains("MB/s") && latest.details.contains(" / "))
         guard let installed = library.installed().first else { fatalError("Missing game") }
         try await library.launch(installed, wine: "/test engine/wine")
         try await library.disconnect()
@@ -302,8 +313,13 @@ struct CatalogTests {
         let sample = "0123456789abcdef0123456789abcdef"
         precondition(EpicLibrary.code("{\"authorizationCode\":\"\(sample)\"}") == sample)
         precondition(EpicLibrary.code("wrong\ncode") == nil)
-        precondition(EpicLibrary.percent("Progress: 42.61% (55/129)") == 42.61)
-        precondition(EpicLibrary.percent("Progress: 111%") == nil)
+        var transfer = EpicLibrary.Transfer()
+        transfer.read("Download size: 2048.00 MiB (Compression savings: 60.0%)")
+        transfer.read("Progress: 111%")
+        transfer.read(" + Disk - 17.7 MiB/s (write)")
+        precondition(transfer.percent == nil && transfer.speedMiB == nil && transfer.details.contains("GB"))
+        transfer.read(" + Download - 0.00 MiB/s (raw)")
+        precondition(transfer.speedMiB == 0)
     }
 
     static func checkLibrary() throws {
