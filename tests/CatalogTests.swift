@@ -19,6 +19,22 @@ struct CatalogTests {
         precondition(engines(14, 6) == [.sikarugir, .stable])
         precondition(engines(27) == [.sikarugir, .stable])
         precondition(engines(28).isEmpty)
+        func repair(_ launcher: Launcher, _ engine: Engine, _ layer: GraphicsLayer, dxmt: Bool = true) -> Bool {
+            SetupPlan.needsEpicRepair(space: launcher.rawValue, path: engine.path, layer: layer,
+                                      engines: engines(27), dxmt: dxmt)
+        }
+        precondition(repair(.epic, .stable, .standard))
+        precondition(repair(.epic, .stable, .dxmt))
+        precondition(repair(.epic, .sikarugir, .standard))
+        precondition(!repair(.epic, .sikarugir, .dxmt))
+        precondition(!repair(.epic, .sikarugir, .dxvk))
+        precondition(repair(.epic, .stable, .standard, dxmt: false))
+        precondition(!repair(.epic, .wineDXVK, .standard))
+        precondition(Engine.options(for: Launcher.epic.rawValue, engines: engines(27)) == [.sikarugir, .wineDXVK])
+        precondition(Engine.options(for: Launcher.steam.rawValue, engines: engines(27)) == [.sikarugir, .stable])
+        precondition(Engine.options(for: Launcher.epic.rawValue, engines: engines(28)).isEmpty)
+        precondition(SetupPlan.suggested(for: .epic, details: nil, engines: [.stable])?.engine == .wineDXVK)
+        precondition(!repair(.steam, .stable, .standard))
         precondition(Engine.stable.path != Engine.sikarugir.path)
         let old = "Installed REG_DWORD 0x1\r\nVersion REG_SZ 14.42.34433.0\r\n"
         let current = "Installed REG_DWORD 0x1\r\nVersion REG_SZ v14.44.35211.00\r\nlog"

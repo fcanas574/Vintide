@@ -21,6 +21,13 @@ struct SetupPlan {
     var engine: Engine
     var graphics: GraphicsLayer
 
+    static func needsEpicRepair(space: String, path: String, layer: GraphicsLayer,
+                                engines: [Engine] = Engine.available, dxmt: Bool = GraphicsLayer.dxmt.available) -> Bool {
+        guard space == Launcher.epic.rawValue else { return false }
+        if path == Engine.stable.path { return engines.contains(.stable) }
+        return engines.contains(.sikarugir) && dxmt && path == Engine.sikarugir.path && layer == .standard
+    }
+
     static let chip: String = {
         var size = 0
         let key = "machdep.cpu.brand_string"
@@ -34,6 +41,9 @@ struct SetupPlan {
                           chip: String = chip, engines: [Engine] = Engine.available,
                           layers: [GraphicsLayer] = GraphicsLayer.allCases.filter(\.available)) -> SetupPlan? {
         guard let first = engines.first else { return nil }
+        if launcher == .epic && engines.contains(.stable) && (first == .stable || !layers.contains(.dxmt)) {
+            return SetupPlan(engine: .wineDXVK, graphics: .dxvk)
+        }
         let engine = launcher == nil && engines.contains(.stable) ? Engine.stable : first
         guard launcher != nil, engine == .sikarugir else { return SetupPlan(engine: engine, graphics: .standard) }
         let fallback: GraphicsLayer = layers.contains(.dxmt) ? .dxmt : .standard

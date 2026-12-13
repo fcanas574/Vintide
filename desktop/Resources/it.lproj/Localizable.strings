@@ -299,3 +299,11 @@
 "Wine" = "Wine";
 "%@ FPS" = "%@ FPS";
 "MacGamingDB ↗" = "MacGamingDB ↗";
+"%@ · %@" = "%@ · %@";
+"Choose DXMT for Epic to start." = "Scegli DXMT per avviare Epic.";
+"Couldn’t prepare Wine 11 graphics. Try again." = "Impossibile preparare la grafica di Wine 11. Riprova.";
+"Epic couldn’t open. Quit Epic and check Engine and Graphics in the Epic space. On supported Macs, use Sikarugir with DXMT." = "Epic non si è aperto. Chiudi Epic e controlla il motore e la grafica nel suo spazio. Sui Mac compatibili, usa Sikarugir con DXMT.";
+"Experimental for Epic downloads. Vintide prepares a separate copy of Wine with DirectX 11 graphics. Game installs are unverified." = "Sperimentale per i download di Epic. Vintide prepara una copia separata di Wine con grafica DirectX 11. L’installazione dei giochi non è verificata.";
+"Experimental. The launcher can render with DXVK. Game installs are still being tested." = "Sperimentale. Il launcher può usare DXVK per la grafica. L’installazione dei giochi è ancora in fase di test.";
+"If Epic blocks a download with DP-07, try Wine 11 + DXVK in this space." = "Se Epic blocca un download con DP-07, prova Wine 11 + DXVK in questo spazio.";
+"Vintide will set up DXMT so Epic can use DirectX 11." = "Vintide configurerà DXMT per consentire a Epic di usare DirectX 11.";
