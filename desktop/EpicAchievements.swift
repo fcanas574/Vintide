@@ -77,6 +77,19 @@ enum EpicAchievements {
         return earned
     }
 
+    // A retired achievement or a change in ID casing should not hide every
+    // other unlock. Never reveal hidden details on an ambiguous match.
+    static func match(_ unlocks: [String: Unlock], to badges: [Badge]) -> [String: Unlock] {
+        let ids = Dictionary(grouping: badges.map(\.id), by: { $0.lowercased() })
+        var matched = [String: Unlock]()
+        for (name, unlock) in unlocks {
+            guard let options = ids[name.lowercased()] else { continue }
+            if options.contains(name) { matched[name] = unlock }
+            else if options.count == 1 { matched[options[0]] = unlock }
+        }
+        return matched
+    }
+
     private final class NoRedirects: NSObject, URLSessionTaskDelegate {
         func urlSession(_ session: URLSession, task: URLSessionTask,
                         willPerformHTTPRedirection response: HTTPURLResponse,
@@ -87,16 +100,21 @@ enum EpicAchievements {
     }
 
     private static func request(_ query: String, variables: [String: String], token: String? = nil) async throws -> Data {
-        let params = try JSONEncoder().encode(variables)
-        var url = URLComponents(string: "https://store.epicgames.com/graphql")!
-        url.queryItems = [URLQueryItem(name: "query", value: query),
-                          URLQueryItem(name: "variables", value: String(decoding: params, as: UTF8.self))]
-        var request = URLRequest(url: url.url!, timeoutInterval: 15)
-        if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        var request = URLRequest(url: URL(string: "https://store.epicgames.com/graphql")!, timeoutInterval: 15)
+        request.httpMethod = "POST"
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["query": query, "variables": variables])
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token {
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        }
         let session = URLSession(configuration: .ephemeral)
         defer { session.finishTasksAndInvalidate() }
         let (data, response) = try await session.data(for: request, delegate: NoRedirects())
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let status = (response as? HTTPURLResponse)?.statusCode
+        if status == 401 { throw URLError(.userAuthenticationRequired) }
+        guard status == 200 else { throw URLError(.badServerResponse) }
         return data
     }
 
@@ -114,7 +132,10 @@ enum EpicAchievements {
         guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
             throw URLError(.userAuthenticationRequired)
         }
-        let session = try JSONDecoder().decode(Session.self, from: Data(contentsOf: file))
+        guard let session = try? JSONDecoder().decode(Session.self, from: Data(contentsOf: file)),
+              !session.account_id.isEmpty, !session.access_token.isEmpty else {
+            throw URLError(.userAuthenticationRequired)
+        }
         let query = """
         query Player($sandboxId: String!, $epicAccountId: String!) { PlayerAchievement { playerAchievementGameRecordsBySandbox(epicAccountId: $epicAccountId, sandboxId: $sandboxId) { records { totalUnlocked playerAchievements { playerAchievement { achievementName unlocked } } } } } }
         """

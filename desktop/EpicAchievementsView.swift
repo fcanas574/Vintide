@@ -5,11 +5,12 @@ struct EpicAchievementsView: View {
     let game: EpicLibrary.Game
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @State private var catalogLocale = ""
     @State private var badges: [EpicAchievements.Badge] = []
     @State private var earned: [String: EpicAchievements.Unlock]?
     @State private var loading = true
     @State private var failed = false
-    @State private var unavailable = false
+    @State private var progressMessage: String?
     @State private var showProgress = false
     @State private var retry = 0
 
@@ -46,8 +47,8 @@ struct EpicAchievementsView: View {
                 if earned != nil {
                     ProgressView(value: Double(unlocked.count), total: Double(badges.count))
                 }
-                if unavailable {
-                    Text("Epic didn’t return your progress. Refresh Epic Library and try again.")
+                if let progressMessage {
+                    Text(progressMessage)
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 if loading { ProgressView().controlSize(.small) }
@@ -83,23 +84,41 @@ struct EpicAchievementsView: View {
         }
         loading = true
         failed = false
-        unavailable = false
+        progressMessage = nil
         earned = nil
         defer { if !Task.isCancelled { loading = false } }
         let selected = UserDefaults.standard.string(forKey: AppLanguage.key) ?? ""
         let code = AppLanguage.choices.contains(selected) ? selected : (Bundle.main.preferredLocalizations.first ?? "en")
         let languages = ["en":"en-US", "es":"es-ES", "zh-Hans":"zh-CN", "zh-Hant":"zh-TW"]
         do {
-            let items = try await EpicAchievements.catalog(namespace, locale: languages[code] ?? code)
-            try Task.checkCancellation()
-            badges = items
-            if showProgress && !items.isEmpty {
-                let progress = try? await EpicAchievements.progress(namespace, library: library)
+            if badges.isEmpty || catalogLocale != code {
+                let items = try await EpicAchievements.catalog(namespace, locale: languages[code] ?? code)
                 try Task.checkCancellation()
-                if let progress, Set(progress.keys).isSubset(of: Set(items.map(\.id))) {
-                    earned = progress
-                } else {
-                    unavailable = true
+                catalogLocale = code
+                badges = items
+            }
+            if showProgress && !badges.isEmpty {
+                do {
+                    let progress = try await EpicAchievements.progress(namespace, library: library)
+                    try Task.checkCancellation()
+                    if let progress {
+                        let matches = EpicAchievements.match(progress, to: badges)
+                        earned = matches.isEmpty && !progress.isEmpty ? nil : matches
+                        if matches.count != progress.count {
+                            progressMessage = localized("Some unlocks don’t match Epic’s current achievement list.")
+                        }
+                    } else {
+                        progressMessage = localized("Epic returned no progress record for this game. If you’ve earned achievements, try again later.")
+                    }
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    if let issue = error as? URLError, issue.code == .userAuthenticationRequired {
+                        progressMessage = localized("Epic didn’t return your progress. Refresh Epic Library and try again.")
+                    } else if let issue = error as? URLError, [.notConnectedToInternet, .timedOut, .networkConnectionLost].contains(issue.code) {
+                        progressMessage = localized("Epic couldn’t connect. Check your internet connection or sign in again.")
+                    } else {
+                        progressMessage = localized("Couldn’t load your achievement progress. Try again later.")
+                    }
                 }
             }
         } catch {

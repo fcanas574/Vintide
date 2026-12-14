@@ -357,3 +357,6 @@
 "Cancel download" = "Cancel download";
 "Canceling download…" = "Canceling download…";
 "Stop downloading %@? Downloaded files will be kept so you can resume later." = "Stop downloading %@? Downloaded files will be kept so you can resume later.";
+"Some unlocks don’t match Epic’s current achievement list." = "Some unlocks don’t match Epic’s current achievement list.";
+"Epic returned no progress record for this game. If you’ve earned achievements, try again later." = "Epic returned no progress record for this game. If you’ve earned achievements, try again later.";
+"Couldn’t load your achievement progress. Try again later." = "Couldn’t load your achievement progress. Try again later.";

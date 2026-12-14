@@ -357,3 +357,6 @@
 "Cancel download" = "取消下載";
 "Canceling download…" = "正在取消下載…";
 "Stop downloading %@? Downloaded files will be kept so you can resume later." = "停止下載%@？已下載的檔案將會保留，方便你稍後繼續下載。";
+"Some unlocks don’t match Epic’s current achievement list." = "部分已解鎖的成就與 Epic 目前的成就清單不符。";
+"Epic returned no progress record for this game. If you’ve earned achievements, try again later." = "Epic 未傳回此遊戲的進度記錄。如果你已解鎖成就，請稍後再試。";
+"Couldn’t load your achievement progress. Try again later." = "無法載入成就進度。請稍後再試。";

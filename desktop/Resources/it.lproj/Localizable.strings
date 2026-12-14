@@ -357,3 +357,6 @@
 "Cancel download" = "Annulla download";
 "Canceling download…" = "Annullamento del download…";
 "Stop downloading %@? Downloaded files will be kept so you can resume later." = "Interrompere il download di %@? I file scaricati verranno conservati per consentirti di riprendere più tardi.";
+"Some unlocks don’t match Epic’s current achievement list." = "Alcuni obiettivi sbloccati non corrispondono alla lista attuale di Epic.";
+"Epic returned no progress record for this game. If you’ve earned achievements, try again later." = "Epic non ha restituito dati sui progressi per questo gioco. Se hai sbloccato obiettivi, riprova più tardi.";
+"Couldn’t load your achievement progress. Try again later." = "Impossibile caricare i tuoi progressi. Riprova più tardi.";

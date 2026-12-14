@@ -303,6 +303,16 @@ struct CatalogTests {
         ]}}}}
         """#.utf8))
         precondition(progress?["ONE"]?.unlocked == true && progress?["TWO"] == nil)
+        let mixed = ["one": EpicAchievements.Unlock(achievementName: "one", unlocked: true),
+                     "RETIRED": EpicAchievements.Unlock(achievementName: "RETIRED", unlocked: true)]
+        let matched = EpicAchievements.match(mixed, to: badges)
+        precondition(matched.count == 1 && matched["ONE"] != nil && matched["TWO"] == nil)
+        let ambiguous = try EpicAchievements.badges(from: Data(#"""
+        {"data":{"Achievement":{"productAchievementsRecordBySandbox":{"achievements":[
+          {"achievement":{"name":"ONE","hidden":true}},{"achievement":{"name":"One","hidden":true}}
+        ]}}}}
+        """#.utf8))
+        precondition(EpicAchievements.match(mixed, to: ambiguous).isEmpty)
         do {
             _ = try EpicAchievements.badges(from: Data(#"{"errors":[{}],"data":null}"#.utf8))
             fatalError("API failure treated as a game without achievements")
