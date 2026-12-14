@@ -24,6 +24,11 @@ import WebKit
             failure = nil
         }
         guard task == nil else { return }
+        if library.standalone {
+            games = [.init(app_name: EpicLibrary.genshinID, app_title: EpicLibrary.genshinTitle, metadata: nil)]
+            readInstalled(library)
+            return
+        }
         connected = library.connected
         if connected && !loaded { load(library) }
     }
@@ -36,7 +41,7 @@ import WebKit
         task = Task {
             defer {
                 connected = library.connected
-                if !connected { games = []; installed = [:]; loaded = false }
+                if !connected && !library.standalone { games = []; installed = [:]; loaded = false }
                 downloading = nil
                 stopping = false
                 progress = EpicLibrary.Transfer()
@@ -107,7 +112,7 @@ struct EpicLibraryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if session.connected {
+            if !library.standalone && session.connected {
                 HStack {
                     TextField("Search your games", text: $query).textFieldStyle(.roundedBorder)
                     Button { session.load(library) } label: {
@@ -151,7 +156,35 @@ struct EpicLibraryView: View {
                     }.actionStyle()
                 }
             }
-            if session.connected {
+            if library.standalone {
+                let game = EpicLibrary.genshin
+                let resume = library.canResume(game.id)
+                let app = session.installed[game.id]
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        GenshinCard {
+                            if let app, !resume {
+                                Button("Play") { play(app) }.buttonStyle(.borderedProminent)
+                                Button("Update") { proposed = game }.buttonStyle(.bordered)
+                            } else {
+                                Button(resume ? localized("Resume") : localized("Install")) { proposed = game }
+                                    .buttonStyle(.borderedProminent)
+                            }
+                        }.disabled(session.task != nil)
+                        Label("Sign in to HoYoverse in the game. Use the same account and server to keep your progress. No Epic sign-in is needed.", systemImage: "person.crop.circle")
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("Experimental direct install from HoYoverse with English audio. Gameplay on Mac is unverified. Game protection may prevent launch.")
+                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        HStack {
+                            Button("Check compatibility…") { check(game.title) }.buttonStyle(.bordered)
+                            if library.hasDirectDownload {
+                                Button("Uninstall game…", role: .destructive) { remove(game.id, game.title) }
+                                    .buttonStyle(.bordered).disabled(session.task != nil)
+                            }
+                        }
+                    }.padding(.vertical, 6)
+                }
+            } else if session.connected {
                 let matches = session.games.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }
                 if matches.isEmpty && session.loaded { Text("No matching Windows games.").foregroundStyle(.secondary) }
                 ScrollView {

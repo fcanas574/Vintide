@@ -98,6 +98,9 @@ struct Library: View {
     @State private var engine = Engine.available.first ?? .stable
     @AppStorage("welcomeSeen") private var welcomeSeen = false
     @State private var epicLibrary: EpicLibrary?
+    @State private var genshinLibrary: EpicLibrary?
+    @StateObject private var genshinSession = EpicSession()
+    @State private var removingStandalone = false
     @StateObject private var epicSession = EpicSession()
     @State private var showEpicGames = true
     @State private var guided = false
@@ -145,7 +148,7 @@ struct Library: View {
                 Label("Compatibility", systemImage: "chart.bar.xaxis").tag(compatibilityID)
                 Section("My spaces") {
                     ForEach(bottles, id: \.self) { bottle in
-                        Label(Launcher.spaceTitle(bottle), systemImage: bottle == EpicLibrary.space ? "shield" : "shippingbox").tag(bottle)
+                        Label(Launcher.spaceTitle(bottle), systemImage: bottle == genshinLibrary?.spaceName ? "sparkles" : bottle == EpicLibrary.space ? "shield" : "shippingbox").tag(bottle)
                             .contextMenu { deleteButton(bottle) }
                     }
                 }
@@ -197,6 +200,12 @@ struct Library: View {
             } else { catalog }
         }
         .safeAreaInset(edge: .bottom) {
+            if let library = genshinLibrary, genshinSession.downloading != nil,
+               selected != library.spaceName || showAllFiles {
+                Button { viewSpace(library.spaceName) } label: {
+                    Label(genshinSession.status, systemImage: "arrow.down.circle")
+                }.actionStyle().padding(8)
+            }
             if (selected != EpicLibrary.space || !showEpicGames || showAllFiles) && epicSession.downloading != nil {
                 Button { viewSpace(EpicLibrary.space) } label: {
                     Label(epicSession.status, systemImage: "arrow.down.circle")
@@ -543,7 +552,8 @@ struct Library: View {
                         ($0 == .epic && localized("Epic Library").localizedCaseInsensitiveContains(search))
                 }
                 let macApps = MacLauncher.allCases.filter { search.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(search) }
-                if results.isEmpty && macApps.isEmpty { Text("No matching apps.").foregroundStyle(.secondary) }
+                let showGenshin = search.isEmpty || "Genshin Impact HoYoverse HoYoPlay".localizedCaseInsensitiveContains(search)
+                if !showGenshin && results.isEmpty && macApps.isEmpty { Text("No matching apps.").foregroundStyle(.secondary) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 225), spacing: 16)], spacing: 16) {
                     ForEach(results) { item in
                         LauncherTile(item: item, existing: bottles.contains(item.rawValue), installed: readyLibraries.contains(item),
@@ -551,6 +561,14 @@ struct Library: View {
                                          viewSpace(item.rawValue)
                                          if item == .steam, let app = steamExecutable { launch(item.rawValue, app) }
                                      })
+                    }
+                    if showGenshin {
+                        GenshinCard {
+                            Button(genshinLibrary != nil || epicLibrary?.hasDirectDownload == true
+                                   ? localized("Open") : localized("Create space")) {
+                                openGenshin()
+                            }.buttonStyle(.borderedProminent)
+                        }
                     }
                 }
                 MacLaunchers(options: macApps)
@@ -606,6 +624,39 @@ struct Library: View {
         showEpicGames = true
         showAllFiles = false
         setup = false
+    }
+
+    private func openGenshin() {
+        if let genshinLibrary { viewSpace(genshinLibrary.spaceName); return }
+        if epicLibrary?.hasDirectDownload == true { viewSpace(EpicLibrary.space); return }
+        guard engineReady else { showSetup(); return }
+        guard activity == nil else { return }
+        var space = EpicLibrary.genshinTitle
+        var index = 1
+        while bottles.contains(where: { $0.caseInsensitiveCompare(space) == .orderedSame }) {
+            index += 1
+            space = "\(EpicLibrary.genshinTitle) \(index)"
+        }
+        activity = localized("Creating %@…", space)
+        Task {
+            defer { activity = nil }
+            do {
+                let chosen = Engine.sikarugir.installed && Engine.available.contains(.sikarugir) ? Engine.sikarugir.path : wine
+                _ = try await execute(["create", space], wine: chosen)
+                let root = try SpaceStorage.checkedSpace(space)
+                try Data().write(to: root.appending(component: ".vintide-genshin"), options: .atomic)
+                if let engine = Engine.allCases.first(where: { $0.path == chosen }) {
+                    try SpaceEngine.save(engine, for: space)
+                    if engine == .sikarugir && GraphicsLayer.dxmt.available && GraphicsStore.ready(.dxmt) {
+                        try await GraphicsStore.set(.dxmt, for: space)
+                    }
+                }
+                await reload(prefer: space)
+            } catch {
+                await reload()
+                notice = error.localizedDescription
+            }
+        }
     }
 
     private func requestInstall(_ item: Launcher) {
@@ -752,18 +803,25 @@ struct Library: View {
         }.disabled(activity != nil)
     }
 
+    private func busySpace(_ space: String) -> Bool {
+        (space == EpicLibrary.space && epicSession.task != nil) ||
+        (space == genshinLibrary?.spaceName && genshinSession.task != nil)
+    }
+
     private func deleteButton(_ space: String) -> some View {
         Button(role: .destructive) { removal = space } label: {
             Label("Delete Space…", systemImage: "trash")
-        }.disabled(activity != nil || running > 0 || (space == EpicLibrary.space && epicSession.task != nil))
+        }.disabled(activity != nil || running > 0 || busySpace(space))
     }
 
     private func uninstall(_ id: String, title: String) {
-        guard let library = epicLibrary, activity == nil, epicSession.task == nil else { return }
+        let session = removingStandalone ? genshinSession : epicSession
+        guard let library = removingStandalone ? genshinLibrary : epicLibrary,
+              activity == nil, session.task == nil else { return }
         activity = localized("Moving %@ to Trash…", title)
         Task {
             defer {
-                epicSession.readInstalled(library)
+                session.readInstalled(library)
                 revision += 1
                 activity = nil
             }
@@ -774,7 +832,7 @@ struct Library: View {
 
     private func trashSpace(_ space: String) {
         guard running == 0, activity == nil, bottles.contains(space),
-              space != EpicLibrary.space || epicSession.task == nil else { return }
+              !busySpace(space) else { return }
         activity = localized("Moving %@ to Trash…", space)
         Task {
             defer { activity = nil }
@@ -833,18 +891,23 @@ struct Library: View {
                     }
                 }
             }
-            if bottle == EpicLibrary.space, let epicLibrary, showEpicGames, !showAllFiles {
-                EpicLibraryView(library: epicLibrary, session: epicSession, play: { app in
+            if !showAllFiles, let library = bottle == genshinLibrary?.spaceName ? genshinLibrary :
+                (bottle == EpicLibrary.space && showEpicGames ? epicLibrary : nil) {
+                EpicLibraryView(library: library, session: library.standalone ? genshinSession : epicSession, play: { app in
                     guard engineReady else { showSetup(space: bottle); return }
-                    runApp(LaunchRequest(space: bottle, app: app.file, installers: []), with: [], game: app)
+                    let request = LaunchRequest(space: bottle, app: app.file, installers: [])
+                    runApp(request, with: [], game: library.standalone ? nil : app)
                 }, check: { title in
                     compatibilitySearch = title
                     selected = compatibilityID
-                }, remove: { gameRemoval = ($0, $1) })
+                }, remove: { removingStandalone = library.standalone; gameRemoval = ($0, $1) }).id(library.id)
             } else {
                 installedApps(bottle, visible: visible, matches: matches)
             }
         }.padding(24).disabled(activity != nil)
+        .onChange(of: genshinSession.downloading) { game in
+            if game == nil && bottle == genshinLibrary?.spaceName { revision += 1 }
+        }
         .onChange(of: epicSession.downloading) { game in
             if game == nil && bottle == EpicLibrary.space { revision += 1 }
         }
@@ -890,7 +953,7 @@ struct Library: View {
                             compatibilitySearch = app.title
                             selected = compatibilityID
                         }, remove: app.epicID.map { id in
-                            { gameRemoval = (id, app.title) }
+                            { removingStandalone = false; gameRemoval = (id, app.title) }
                         }) {
                             if app.launcher != nil {
                                 guard engineReady else { showSetup(); return }
@@ -1006,6 +1069,13 @@ struct Library: View {
                 steamExecutable = Launcher.steam.location(in: paths)
             }
             epicLibrary = bottles.contains(EpicLibrary.space) ? try EpicLibrary() : nil
+            genshinLibrary = bottles.lazy.compactMap { name -> EpicLibrary? in
+                guard name.hasPrefix(EpicLibrary.genshinTitle),
+                      let space = try? SpaceStorage.checkedSpace(name),
+                      FileManager.default.fileExists(atPath: space.appending(component: ".vintide-genshin").path)
+                else { return nil }
+                return try? EpicLibrary(standaloneSpace: name)
+            }.first
             selected = prefer ?? selected.flatMap { ($0 == catalogID || $0 == compatibilityID || bottles.contains($0)) ? $0 : nil } ?? catalogID
             revision += 1
         } catch { notice = error.localizedDescription }

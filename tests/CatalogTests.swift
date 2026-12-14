@@ -331,7 +331,11 @@ struct CatalogTests {
         let script = #"""
         #!/bin/sh
         set -eu
-        test . -ef "$LEGENDARY_CONFIG_PATH"
+        if test "$1" = install || test "$2" = --json; then
+            test -z "${LEGENDARY_CONFIG_PATH:-}"
+        else
+            test . -ef "$LEGENDARY_CONFIG_PATH"
+        fi
         case "$1 $2" in
           "auth --disable-webview")
             test "$#" = 2
@@ -404,6 +408,24 @@ struct CatalogTests {
             return directTrash
         }
         precondition(library.installed().isEmpty && !library.canResume(direct.id))
+        let soloName = EpicLibrary.genshinTitle
+        let soloDir = root.appending(component: soloName)
+        try fm.createDirectory(at: soloDir.appending(path: "drive_c"), withIntermediateDirectories: true)
+        try Data().write(to: soloDir.appending(component: ".vintide"))
+        let solo = try EpicLibrary(root: root, home: root, standaloneSpace: soloName, publisherTool: mock,
+                                   helper: { fatalError("Standalone game requested Epic") })
+        precondition(!solo.connected && solo.profile != library.profile && solo.spaceName == soloName)
+        let standaloneSize = try await solo.installSize(direct)
+        precondition(standaloneSize?.disk_size == 150000000000)
+        try await solo.install(direct) { _ in }
+        precondition(solo.installed().count == 1 && library.installed().isEmpty)
+        precondition(solo.installed()[0].file.path.hasPrefix(solo.prefix.path + "/drive_c/"))
+        try await solo.uninstall(direct.id) { path in
+            let trash = root.appending(component: "solo-trash")
+            try fm.moveItem(at: path, to: trash)
+            return trash
+        }
+        precondition(solo.installed().isEmpty && !solo.hasDirectDownload)
         let art = try JSONDecoder().decode(EpicLibrary.Game.self, from: Data(#"""
         {"app_name":"Example","app_title":"Game","metadata":{"keyImages":[
             {"type":"Thumbnail","url":"https://cdn1.epicgames.com/other.jpg"},

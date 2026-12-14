@@ -30,33 +30,44 @@ struct LauncherTile: View {
     let view: () -> Void
 
     var body: some View {
+        DiscoverCard(symbol: item == .steam ? "gamecontroller.fill" : "shield.lefthalf.filled",
+                     publisher: item == .steam ? "Valve" : "Vintide",
+                     title: item == .epic ? localized("Epic Library") : item.title,
+                     colors: item == .steam
+                        ? [Color(red: 0.08, green: 0.54, blue: 0.68), Color(red: 0.04, green: 0.10, blue: 0.24)]
+                        : [Color(red: 0.53, green: 0.35, blue: 0.84), Color(red: 0.13, green: 0.08, blue: 0.25)]) {
+            if item == .epic {
+                Button(installed ? localized("Open") : existing ? localized("Continue setup") : localized("Set up Epic…"), action: installed ? view : install).actionStyle()
+            } else if installed {
+                Button("Open", action: view).actionStyle()
+                Button("Reinstall", action: install).actionStyle()
+            } else {
+                Button(action: install) {
+                    Label(existing ? localized("Continue setup") : localized("Install"), systemImage: "arrow.down.circle").padding(.horizontal, 5)
+                }.actionStyle()
+            }
+        }
+    }
+}
+
+struct DiscoverCard<Actions: View>: View {
+    let symbol, publisher, title: String
+    let colors: [Color]
+    @ViewBuilder let actions: () -> Actions
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: item == .steam ? "gamecontroller.fill" : "shield.lefthalf.filled")
-                .font(.system(size: 28, weight: .medium))
-                .frame(height: 36)
+            Image(systemName: symbol).font(.system(size: 28, weight: .medium)).frame(height: 36)
             Spacer(minLength: 18)
-            Text(item == .steam ? "Valve" : "Vintide").font(.callout).opacity(0.85)
-            Text(item == .epic ? localized("Epic Library") : item.title).font(.title2.bold()).minimumScaleFactor(0.78).lineLimit(1)
-            HStack {
-                if item == .epic {
-                    Button(installed ? localized("Open") : existing ? localized("Continue setup") : localized("Set up Epic…"), action: installed ? view : install).actionStyle()
-                } else if installed {
-                    Button("Open", action: view).actionStyle()
-                    Button("Reinstall", action: install).actionStyle()
-                } else {
-                    Button(action: install) {
-                        Label(existing ? localized("Continue setup") : localized("Install"), systemImage: "arrow.down.circle").padding(.horizontal, 5)
-                    }.actionStyle()
-                }
-            }.controlSize(.large).padding(.top, 5)
+            Text(publisher).font(.callout).opacity(0.85)
+            Text(title).font(.title2.bold()).minimumScaleFactor(0.78).lineLimit(1)
+            HStack { actions() }.controlSize(.large).padding(.top, 5)
         }
         .foregroundStyle(.white).padding(20)
         .frame(maxWidth: .infinity, minHeight: 202, alignment: .leading)
         .background {
             ZStack {
-                LinearGradient(colors: item == .steam
-                    ? [Color(red: 0.08, green: 0.54, blue: 0.68), Color(red: 0.04, green: 0.10, blue: 0.24)]
-                    : [Color(red: 0.53, green: 0.35, blue: 0.84), Color(red: 0.13, green: 0.08, blue: 0.25)],
+                LinearGradient(colors: colors,
                     startPoint: .topTrailing, endPoint: .bottomLeading)
                 Canvas { context, size in
                     for index in 0..<16 {
@@ -170,5 +181,15 @@ struct DependencySheet: View {
                     .actionStyle(primary: true).disabled(selection.isEmpty)
             }
         }.padding(24).frame(width: 530)
+    }
+}
+
+struct GenshinCard<Actions: View>: View {
+    @ViewBuilder let actions: () -> Actions
+
+    var body: some View {
+        DiscoverCard(symbol: "sparkles", publisher: "HoYoverse", title: EpicLibrary.genshinTitle,
+                     colors: [Color(red: 0.12, green: 0.65, blue: 0.54),
+                              Color(red: 0.02, green: 0.16, blue: 0.22)], actions: actions)
     }
 }

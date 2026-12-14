@@ -362,3 +362,5 @@
 "Couldn’t load your achievement progress. Try again later." = "実績の進行状況を読み込めませんでした。後でもう一度お試しください。";
 "Experimental direct install from HoYoverse with English audio. Gameplay on Mac is unverified. Game protection may prevent launch." = "HoYoverseから英語音声付きで直接インストールします（試験機能）。Macでの動作は未確認です。ゲームの保護機能により起動できない場合があります。";
 "Download size unavailable. Try again later." = "ダウンロードサイズを取得できません。後でもう一度お試しください。";
+"Create space" = "スペースを作成";
+"Sign in to HoYoverse in the game. Use the same account and server to keep your progress. No Epic sign-in is needed." = "ゲーム内でHoYoverseにログインしてください。進行状況を引き継ぐには、以前と同じアカウントとサーバーを使用してください。Epicへのログインは不要です。";

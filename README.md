@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.7.3-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.0-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -129,13 +129,22 @@ interrupted downloads and **Play** to start
 a game with the space’s engine and graphics settings. Some titles require
 additional services or a publisher’s launcher.
 
-**Genshin Impact (experimental)** — On the global Epic game card, **Install**
-downloads the Windows client and English audio from HoYoverse. Check the
-size before confirming. The Rust helper verifies publisher manifests, chunks
-and files. Resume rechecks partial downloads, and Update uses the current
-full manifests. Existing HoYoPlay files stay in place. Play starts the game
-directly in the Epic space. Gameplay is unverified and game protection may
-prevent launch. Vintide does not modify the game or its protection.
+### Genshin Impact (experimental)
+
+In **Discover**, choose **Create space** on the **Genshin Impact** card,
+then **Install** to review download size and available storage. No Epic
+account is required. Vintide downloads the global Windows client and English
+audio from HoYoverse. The Rust helper checks manifests, chunks and files.
+**Resume** rechecks partial files. **Update** checks the latest full manifests.
+
+**Play** starts the game directly in its own space. Sign in inside the game
+with your existing HoYoverse account and choose your usual server.
+[HoYoverse’s account guide](https://support.hoyoverse.com/hc/en-us/articles/49686220120217-I-ve-recently-changed-my-device-and-I-ve-lost-my-game-progress-what-should-I-do)
+explains how linked sign-in methods work. Vintide does not collect HoYoverse
+passwords. Full installation, game login and gameplay remain unverified.
+Game protection may prevent launch. Vintide does not modify those protections.
+
+### Epic achievements and removal
 
 Choose the trophy on a game card to see achievements and XP. **Show my progress**
 requests your unlocks using the current Epic Library session. This uses
