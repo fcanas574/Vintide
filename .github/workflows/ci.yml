@@ -18,7 +18,7 @@ jobs:
         run: |
           python3 desktop/check-localizations.py
           bash desktop/build.sh
-          swiftc -parse-as-library desktop/Catalog.swift desktop/Runtime.swift desktop/Spaces.swift desktop/Graphics.swift desktop/MouseRecovery.swift desktop/AppLibrary.swift desktop/InstallerWindow.swift desktop/Compatibility.swift desktop/GameStores.swift desktop/SetupPlan.swift desktop/Localization.swift desktop/AppUpdates.swift desktop/EpicLibrary.swift tests/CatalogTests.swift -o target/test-catalog
+          swiftc -parse-as-library desktop/Catalog.swift desktop/Runtime.swift desktop/Spaces.swift desktop/Graphics.swift desktop/MouseRecovery.swift desktop/AppLibrary.swift desktop/InstallerWindow.swift desktop/Compatibility.swift desktop/GameStores.swift desktop/SetupPlan.swift desktop/Localization.swift desktop/AppUpdates.swift desktop/EpicLibrary.swift desktop/EpicAchievements.swift tests/CatalogTests.swift -o target/test-catalog
           target/test-catalog
       - if: runner.os == 'Linux'
         run: |

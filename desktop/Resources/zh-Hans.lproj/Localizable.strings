@@ -341,3 +341,10 @@
 "Vintide is up to date." = "Vintide 已是最新版本。";
 "Vintide %@ is available." = "Vintide %@ 现已推出。";
 "View release" = "查看版本";
+"Achievements" = "成就";
+"Couldn’t load achievements." = "无法加载成就。";
+"Epic didn’t return your progress. Refresh Epic Library and try again." = "未能从 Epic 获取你的进度。请刷新 Epic 游戏库后重试。";
+"Epic lists no achievements for this game." = "Epic 未列出此游戏的成就。";
+"Hidden achievement" = "隐藏成就";
+"Show my progress" = "查看我的进度";
+"Unlocked" = "已解锁";

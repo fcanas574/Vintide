@@ -341,3 +341,10 @@
 "Vintide is up to date." = "Vintide è aggiornato.";
 "Vintide %@ is available." = "Vintide %@ è disponibile.";
 "View release" = "Vedi versione";
+"Achievements" = "Obiettivi";
+"Couldn’t load achievements." = "Impossibile caricare gli obiettivi.";
+"Epic didn’t return your progress. Refresh Epic Library and try again." = "Epic non ha fornito i tuoi progressi. Aggiorna la libreria Epic e riprova.";
+"Epic lists no achievements for this game." = "Epic non elenca obiettivi per questo gioco.";
+"Hidden achievement" = "Obiettivo nascosto";
+"Show my progress" = "Mostra i miei progressi";
+"Unlocked" = "Sbloccato";

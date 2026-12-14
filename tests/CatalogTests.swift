@@ -11,6 +11,7 @@ struct CatalogTests {
         try await checkSpaceFiles()
         try checkLibrary()
         try await checkEpicLibrary()
+        try checkEpicAchievements()
         try checkCompatibility()
         try checkStores()
         try await checkMouseRecovery()
@@ -244,6 +245,37 @@ struct CatalogTests {
         await offline.check()
         precondition(offline.status == .failed)
         precondition(AppLanguage.choices.count == 10 && AppLanguage.locale("es").identifier == "es")
+    }
+
+    static func checkEpicAchievements() throws {
+        let badges = try EpicAchievements.badges(from: Data(#"""
+        {"data":{"Achievement":{"productAchievementsRecordBySandbox":{"achievements":[
+          {"achievement":{"name":"ONE","hidden":true,"XP":10,"lockedIconLink":"https://shared-static-prod.epicgames.com/a"}},
+          {"achievement":{"name":"TWO","XP":15,"lockedIconLink":"https://example.com/a"}}
+        ]}}}}
+        """#.utf8))
+        precondition(badges.count == 2 && badges[0].XP == 10)
+        precondition(badges.allSatisfy { $0.icon(unlocked: false) == nil })
+        let empty = try EpicAchievements.badges(from: Data(#"{"data":{"Achievement":{"productAchievementsRecordBySandbox":{"achievements":null}}}}"#.utf8))
+        precondition(empty.isEmpty)
+        let missing = try EpicAchievements.unlocks(from: Data(#"{"data":{"PlayerAchievement":{"playerAchievementGameRecordsBySandbox":{"records":null}}}}"#.utf8))
+        precondition(missing == nil)
+        let zero = try EpicAchievements.unlocks(from: Data(#"""
+        {"data":{"PlayerAchievement":{"playerAchievementGameRecordsBySandbox":{"records":[
+          {"totalUnlocked":0,"playerAchievements":[]}
+        ]}}}}
+        """#.utf8))
+        precondition(zero?.isEmpty == true)
+        let progress = try EpicAchievements.unlocks(from: Data(#"""
+        {"data":{"PlayerAchievement":{"playerAchievementGameRecordsBySandbox":{"records":[
+          {"totalUnlocked":1,"playerAchievements":[{"playerAchievement":{"achievementName":"ONE","unlocked":true}}]}
+        ]}}}}
+        """#.utf8))
+        precondition(progress?["ONE"]?.unlocked == true && progress?["TWO"] == nil)
+        do {
+            _ = try EpicAchievements.badges(from: Data(#"{"errors":[{}],"data":null}"#.utf8))
+            fatalError("API failure treated as a game without achievements")
+        } catch {}
     }
 
     static func checkEpicLibrary() async throws {

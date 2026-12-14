@@ -83,6 +83,7 @@ struct EpicLibraryView: View {
     let play: (LibraryApp) -> Void
     let check: (String) -> Void
     let remove: (String, String) -> Void
+    @State private var achievements: EpicLibrary.Game?
     @State private var proposed: EpicLibrary.Game?
     @State private var query = ""
     @State private var signingIn = false
@@ -139,7 +140,8 @@ struct EpicLibraryView: View {
                                          resume: library.canResume(game.id), busy: session.task != nil,
                                          install: { proposed = game },
                                          play: play, check: { check(game.title) },
-                                         remove: { remove(game.id, game.title) })
+                                         remove: { remove(game.id, game.title) },
+                                         achievements: { achievements = game })
                         }
                     }.padding(.vertical, 4)
                 }
@@ -163,6 +165,9 @@ struct EpicLibraryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear { session.open(library) }
+        .sheet(item: $achievements) { game in
+            EpicAchievementsView(library: library, game: game)
+        }
         .sheet(item: $proposed) { game in
             EpicInstallReview(library: library, game: game, resume: library.canResume(game.id),
                               update: session.installed[game.id] != nil) {
@@ -280,6 +285,7 @@ private struct EpicGameCard: View {
     let play: (LibraryApp) -> Void
     let check: () -> Void
     let remove: () -> Void
+    let achievements: () -> Void
 
     private var action: String {
         resume ? localized("Resume") : installed == nil ? localized("Install") : localized("Play")
@@ -306,6 +312,12 @@ private struct EpicGameCard: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 12))
             }.buttonStyle(.plain).accessibilityLabel(action + " " + game.title).disabled(busy)
+            .overlay(alignment: .topTrailing) {
+                Button(action: achievements) {
+                    Image(systemName: "trophy.fill").foregroundStyle(.white)
+                        .frame(width: 30, height: 30).background(.black.opacity(0.7), in: Circle())
+                }.buttonStyle(.plain).help("Achievements").accessibilityLabel("Achievements").padding(7)
+            }
             Text(game.title).font(.headline).lineLimit(2, reservesSpace: true).help(game.title)
             HStack {
                 Button(action: perform) {
@@ -320,6 +332,7 @@ private struct EpicGameCard: View {
 
     @ViewBuilder private var actions: some View {
         if installed != nil { Button("Update", action: install).disabled(busy) }
+        Button(action: achievements) { Label("Achievements", systemImage: "trophy") }
         Button("Check compatibility…", action: check)
         if let installed {
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([installed.file]) }

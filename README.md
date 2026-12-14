@@ -121,6 +121,11 @@ interrupted downloads and **Play** to start
 a game with the space’s engine and graphics settings. Some titles require
 additional services or a publisher’s launcher.
 
+Choose the trophy on a game card to see achievements and XP. **Show my progress**
+requests your unlocks using the current Epic Library session. This uses
+an unofficial, read-only Epic Store interface that may change. Availability
+varies by game. Vintide does not grant achievements or change your progress.
+
 To remove a game or an unfinished download, open **••• → Uninstall game…**
 on its Epic Library card. Confirm **Move to Trash** to move the game
 folder, including any saves stored inside it, to the Mac’s Trash. Your

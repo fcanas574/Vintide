@@ -341,3 +341,10 @@
 "Vintide is up to date." = "Vintide は最新です。";
 "Vintide %@ is available." = "Vintide %@ が利用できます。";
 "View release" = "リリースを表示";
+"Achievements" = "実績";
+"Couldn’t load achievements." = "実績を読み込めませんでした。";
+"Epic didn’t return your progress. Refresh Epic Library and try again." = "Epic から進行状況を取得できませんでした。Epic ライブラリを更新して再度お試しください。";
+"Epic lists no achievements for this game." = "このゲームの実績は Epic に掲載されていません。";
+"Hidden achievement" = "隠し実績";
+"Show my progress" = "進行状況を表示";
+"Unlocked" = "解除済み";

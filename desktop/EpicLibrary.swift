@@ -8,6 +8,7 @@ struct EpicLibrary: Sendable, Identifiable {
                 let type, url: String?
             }
             let keyImages: [Artwork]?
+            let namespace: String?
         }
 
         let app_name, app_title: String
