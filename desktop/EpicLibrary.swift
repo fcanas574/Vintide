@@ -170,6 +170,36 @@ struct EpicLibrary: Sendable, Identifiable {
         if partial { try? fm.removeItem(at: backup) }
     }
 
+    struct InstallSize: Decodable, Sendable {
+        let disk_size: Int64
+        let download_size: Int64?
+
+        static func parse(_ data: Data) -> Self? {
+            struct Info: Decodable { let manifest: InstallSize? }
+            guard let size = try? JSONDecoder().decode(Info.self, from: data).manifest,
+                  size.disk_size > 0, (size.download_size ?? 0) >= 0 else { return nil }
+            return size
+        }
+
+        func needsSpace(available: Int64?, reusingFiles: Bool) -> Bool {
+            // The manifest describes the full game, not an incremental patch.
+            guard !reusingFiles, let available else { return false }
+            return disk_size > available
+        }
+    }
+
+    func installSize(_ game: Game) async throws -> InstallSize? {
+        _ = try folder(game.id)
+        let data = try await run(["info", game.id, "--platform", "Windows", "--json"])
+        return InstallSize.parse(data)
+    }
+
+    var availableBytes: Int64? {
+        let drive = prefix.appending(path: "drive_c")
+        return (try? drive.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+            .volumeAvailableCapacityForImportantUsage
+    }
+
     func installArguments(_ id: String) throws -> [String] {
         let path = try folder(id)
         // Updates reuse the recorded path even when --base-path is supplied.
@@ -278,7 +308,8 @@ struct EpicLibrary: Sendable, Identifiable {
         let stdout = Pipe(), stderr = Pipe(), stdin = Pipe()
         // Never pass sign-in codes on the command line or persist helper output.
         process.standardInput = stdin
-        process.standardOutput = args.first == "list" ? stdout : FileHandle.nullDevice
+        let captureOutput = args.last == "--json"
+        process.standardOutput = captureOutput ? stdout : FileHandle.nullDevice
         process.standardError = progress == nil ? FileHandle.nullDevice : stderr
         try Task.checkCancellation()
         // Register before launch so even a very short-lived helper signals completion.
@@ -291,7 +322,7 @@ struct EpicLibrary: Sendable, Identifiable {
         let output = await withTaskCancellationHandler {
             await Task.detached {
                 var result = Data()
-                if args.first == "list" { result = stdout.fileHandleForReading.readDataToEndOfFile() }
+                if captureOutput { result = stdout.fileHandleForReading.readDataToEndOfFile() }
                 if let progress {
                     var buffer = ""
                     var transfer = Transfer()

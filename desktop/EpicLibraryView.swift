@@ -82,6 +82,7 @@ struct EpicLibraryView: View {
     let play: (LibraryApp) -> Void
     let check: (String) -> Void
     let remove: (String, String) -> Void
+    @State private var proposed: EpicLibrary.Game?
     @State private var query = ""
     @State private var signingIn = false
     @State private var code = ""
@@ -135,7 +136,7 @@ struct EpicLibraryView: View {
                         ForEach(matches) { game in
                             EpicGameCard(game: game, installed: session.installed[game.id],
                                          resume: library.canResume(game.id), busy: session.task != nil,
-                                         install: { session.install(game, in: library) },
+                                         install: { proposed = game },
                                          play: play, check: { check(game.title) },
                                          remove: { remove(game.id, game.title) })
                         }
@@ -161,6 +162,13 @@ struct EpicLibraryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear { session.open(library) }
+        .sheet(item: $proposed) { game in
+            EpicInstallReview(library: library, game: game, resume: library.canResume(game.id),
+                              update: session.installed[game.id] != nil) {
+                proposed = nil
+                session.install(game, in: library)
+            }
+        }
         .sheet(isPresented: $signingIn, onDismiss: { manual = false; code = "" }) {
             VStack(alignment: .leading, spacing: 12) {
                 if manual {
@@ -193,6 +201,71 @@ struct EpicLibraryView: View {
         signingIn = false
         code = ""
         session.load(library, code: value)
+    }
+}
+
+struct EpicInstallReview: View {
+    let library: EpicLibrary
+    let game: EpicLibrary.Game
+    let resume, update: Bool
+    let confirm: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var size: EpicLibrary.InstallSize?
+    @State private var available: Int64?
+    @State private var checking = true
+
+    private var insufficient: Bool {
+        size?.needsSpace(available: available, reusingFiles: resume || update) == true
+    }
+
+    private func amount(_ bytes: Int64?) -> String {
+        guard let bytes else { return localized("Unavailable") }
+        return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 18) {
+                RoundedRectangle(cornerRadius: 10).fill(.teal.opacity(0.12))
+                    .frame(width: 105, height: 140)
+                    .overlay {
+                        AsyncImage(url: game.cover) { phase in
+                            if let image = phase.image { image.resizable().scaledToFill() }
+                            else { Image(systemName: "gamecontroller.fill").font(.title) }
+                        }
+                    }.clipShape(RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(game.title).font(.title2.bold()).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                    if checking {
+                        ProgressView(localized("Checking %@…", game.title)).controlSize(.small)
+                    } else {
+                        LabeledContent(localized("Installed size"), value: amount(size?.disk_size)).fontWeight(.semibold)
+                        LabeledContent(localized("Full download"), value: amount(size?.download_size))
+                        Divider()
+                        LabeledContent(localized("Available space"), value: amount(available))
+                    }
+                }.monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if insufficient {
+                Text("Free up space before installing this game.").foregroundStyle(.orange)
+            } else if !checking && (resume || update) {
+                Text("These sizes are for the full game. Existing files can reduce the download.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.actionStyle().keyboardShortcut(.cancelAction)
+                Button(resume ? localized("Resume") : update ? localized("Update") : localized("Install"),
+                       action: confirm)
+                    .actionStyle(primary: true).disabled(checking || insufficient)
+            }
+        }
+        .padding(24).frame(width: 470).fixedSize(horizontal: false, vertical: true)
+        .task {
+            size = try? await library.installSize(game)
+            available = library.availableBytes
+            checking = false
+        }
     }
 }
 

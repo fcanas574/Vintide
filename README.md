@@ -97,7 +97,9 @@ library directly. The Windows Epic Games Launcher is optional and Vintide
 doesn’t download it.
 
 Sign in with Epic to see your Windows games with their cover art. Search
-by title or select a cover to install or play a game. Use **•••** on a
+by title or select a cover to install or play a game. Before you confirm,
+Vintide shows the installed size, full download size and available space.
+Updates and resumed downloads can reuse existing files. Use **•••** on a
 game to check compatibility or update it. Downloads continue while you
 browse other spaces. Switch to **Apps & Games** for local installations.
 Games download into `C:\Vintide Games` inside the space. Use **Resume** for

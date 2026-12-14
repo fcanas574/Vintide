@@ -324,3 +324,8 @@
 "Uninstall game…" = "Desinstalar jogo…";
 "Uninstall game?" = "Desinstalar o jogo?";
 "The folder for %@ and any saves inside it will move to the Trash. You can reinstall the game from Epic Library." = "A pasta de %@ e os dados de progresso salvos nela serão movidos para o Lixo. Você pode reinstalar o jogo pela Biblioteca da Epic.";
+"Installed size" = "Tamanho instalado";
+"Full download" = "Download completo";
+"Available space" = "Espaço disponível";
+"Free up space before installing this game." = "Libere espaço antes de instalar este jogo.";
+"These sizes are for the full game. Existing files can reduce the download." = "Os tamanhos são do jogo completo. Os arquivos existentes podem reduzir o download.";

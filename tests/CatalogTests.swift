@@ -231,6 +231,9 @@ struct CatalogTests {
           "list --platform")
             test -f user.json
             echo '[{"app_name":"Game-123","app_title":"My Game"}]' ;;
+          "info Game-123")
+            test "$3 $4 $5" = "--platform Windows --json"
+            echo '{"manifest":{"disk_size":4152664112,"download_size":3826987206}}' ;;
           "-y install")
             test "$3" = Game-123
             test "$7/$9" = "$(dirname "$(dirname "$7")")/drive_c/Vintide Games/Game-123"
@@ -281,6 +284,12 @@ struct CatalogTests {
         precondition(library.connected)
         let owned = try await library.list()
         precondition(owned.count == 1 && owned[0].id == id)
+        let size = try await library.installSize(owned[0])
+        precondition(size?.disk_size == 4152664112 && size?.download_size == 3826987206)
+        precondition(size?.needsSpace(available: 4000000000, reusingFiles: false) == true)
+        precondition(size?.needsSpace(available: 4000000000, reusingFiles: true) == false)
+        precondition(EpicLibrary.InstallSize.parse(Data(#"{"manifest":null}"#.utf8)) == nil)
+        precondition(!fm.fileExists(atPath: game.path))
         actor Capture {
             var latest = EpicLibrary.Transfer()
             func record(_ value: EpicLibrary.Transfer) { latest = value }

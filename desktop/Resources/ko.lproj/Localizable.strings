@@ -324,3 +324,8 @@
 "Uninstall game…" = "게임 삭제…";
 "Uninstall game?" = "게임을 삭제할까요?";
 "The folder for %@ and any saves inside it will move to the Trash. You can reinstall the game from Epic Library." = "%@ 폴더와 그 안의 저장 데이터가 휴지통으로 이동합니다. Epic 라이브러리에서 게임을 다시 설치할 수 있습니다.";
+"Installed size" = "설치 후 크기";
+"Full download" = "전체 다운로드";
+"Available space" = "사용 가능한 공간";
+"Free up space before installing this game." = "게임을 설치하기 전에 공간을 확보하세요.";
+"These sizes are for the full game. Existing files can reduce the download." = "전체 게임 기준 크기입니다. 기존 파일이 있으면 다운로드 용량이 줄어들 수 있습니다.";

@@ -324,3 +324,8 @@
 "Uninstall game…" = "卸载游戏…";
 "Uninstall game?" = "卸载游戏？";
 "The folder for %@ and any saves inside it will move to the Trash. You can reinstall the game from Epic Library." = "%@ 的文件夹及其中的存档将移到废纸篓。你可以从 Epic 游戏库重新安装游戏。";
+"Installed size" = "安装后大小";
+"Full download" = "完整下载大小";
+"Available space" = "可用空间";
+"Free up space before installing this game." = "请先腾出空间再安装此游戏。";
+"These sizes are for the full game. Existing files can reduce the download." = "以上为完整游戏的大小。已有文件可能会减少下载量。";
