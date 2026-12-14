@@ -129,6 +129,14 @@ interrupted downloads and **Play** to start
 a game with the space’s engine and graphics settings. Some titles require
 additional services or a publisher’s launcher.
 
+**Genshin Impact (experimental)** — On the global Epic game card, **Install**
+downloads the Windows client and English audio from HoYoverse. Check the
+size before confirming. The Rust helper verifies publisher manifests, chunks
+and files. Resume rechecks partial downloads, and Update uses the current
+full manifests. Existing HoYoPlay files stay in place. Play starts the game
+directly in the Epic space. Gameplay is unverified and game protection may
+prevent launch. Vintide does not modify the game or its protection.
+
 Choose the trophy on a game card to see achievements and XP. **Show my progress**
 requests your unlocks using the current Epic Library session. This uses
 an unofficial, read-only Epic Store interface that may change. Availability

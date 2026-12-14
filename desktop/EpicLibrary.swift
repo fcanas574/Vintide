@@ -53,10 +53,13 @@ struct EpicLibrary: Sendable, Identifiable {
     }()
     let prefix, games, profile: URL
 
+    private let publisherTool: URL?
     private let helper: @Sendable () async throws -> URL
 
     init(root: URL = SpaceStorage.root, home: URL = EpicLibrary.home,
+         publisherTool: URL? = Bundle.main.url(forResource: "vintide-sophon", withExtension: nil),
          helper: @escaping @Sendable () async throws -> URL = { try await EpicLibrary.prepare() }) throws {
+        self.publisherTool = publisherTool
         self.helper = helper
         prefix = try SpaceStorage.checkedSpace(Self.space, under: root).resolvingSymlinksInPath()
         games = prefix.appending(path: "drive_c/Vintide Games")
@@ -66,11 +69,34 @@ struct EpicLibrary: Sendable, Identifiable {
         profile = home.appending(component: "Library-" + node.stringValue)
     }
 
+    // Epic distributes HoYoPlay rather than the game. Keep the publisher
+    // download under the same managed folder without changing Epic's records.
+    static let genshinID = "41869934302e4b8cafac2d3c0e7c293d"
+    private var directState: URL { profile.appending(component: "genshin.state") }
+    private var state: String? { try? String(contentsOf: directState, encoding: .utf8) }
+    private func directFolder() throws -> URL {
+        let root = try folder(Self.genshinID).appending(component: "Vintide Genshin")
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: root.path),
+           attrs[.type] as? FileAttributeType != .typeDirectory || state == nil {
+            throw SetupError(localized("This game folder contains a link or a conflicting file."))
+        }
+        return root
+    }
+
+    private var directGame: LibraryApp? {
+        guard state == "ready", let root = try? directFolder() else { return nil }
+        let file = root.appending(component: "GenshinImpact.exe")
+        guard (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+              file.resolvingSymlinksInPath().path == file.path else { return nil }
+        return LibraryApp(title: "Genshin Impact", icon: file, file: file, launcher: .epic, epicID: Self.genshinID)
+    }
+
     var pendingSetup: URL { prefix.appending(component: ".vintide-epic-pending") }
     var needsSetup: Bool { FileManager.default.fileExists(atPath: pendingSetup.path) }
 
     func canResume(_ id: String) -> Bool {
         guard Self.valid(id) else { return false }
+        if id == Self.genshinID, let state { return state == "partial" }
         let file = profile.appending(path: "tmp").appending(component: id + ".resume")
         return (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     }
@@ -101,7 +127,7 @@ struct EpicLibrary: Sendable, Identifiable {
 
     func installed() -> [LibraryApp] {
         guard let entries = try? records() else { return [] }
-        return entries.compactMap { id, item in
+        var apps: [LibraryApp] = entries.compactMap { id, item in
             guard item.app_name == id, item.platform == "Windows", item.is_dlc != true,
                   let base = try? folder(id), item.install_path == base.path else { return nil }
             let relative = item.executable.replacingOccurrences(of: "\\", with: "/")
@@ -110,6 +136,11 @@ struct EpicLibrary: Sendable, Identifiable {
                   (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
             return LibraryApp(title: item.title, icon: file, file: file, launcher: .epic, epicID: id)
         }
+        if let game = directGame {
+            apps.removeAll { $0.epicID == Self.genshinID }
+            apps.append(game)
+        }
+        return apps
     }
 
     static func prepare() async throws -> URL {
@@ -141,11 +172,12 @@ struct EpicLibrary: Sendable, Identifiable {
         let path = try folder(id)
         let entries = try records()
         let record = entries[id]
-        let partial = canResume(id)
+        let direct = id == Self.genshinID && state != nil
+        let partial = canResume(id) && !direct
         if let record {
             guard record.app_name == id, record.install_path == path.path,
                   record.platform == "Windows", record.is_dlc != true else { throw conflict }
-        } else if !partial { throw conflict }
+        } else if !partial && !direct { throw conflict }
         guard !entries.contains(where: { key, item in
             key != id && item.is_dlc != true && item.install_path.caseInsensitiveCompare(path.path) == .orderedSame
         }) else { throw conflict }
@@ -168,6 +200,7 @@ struct EpicLibrary: Sendable, Identifiable {
             if partial { try? fm.moveItem(at: backup, to: marker) }
             throw error
         }
+        if direct { try? fm.removeItem(at: directState) }
         if partial { try? fm.removeItem(at: backup) }
     }
 
@@ -191,6 +224,10 @@ struct EpicLibrary: Sendable, Identifiable {
 
     func installSize(_ game: Game) async throws -> InstallSize? {
         _ = try folder(game.id)
+        if game.id == Self.genshinID {
+            _ = try directFolder()
+            return InstallSize.parse(try await run(["info", "--json"], publisher: true))
+        }
         let data = try await run(["info", game.id, "--platform", "Windows", "--json"])
         return InstallSize.parse(data)
     }
@@ -214,7 +251,19 @@ struct EpicLibrary: Sendable, Identifiable {
     func install(_ game: Game, progress: @escaping @Sendable (Transfer) async -> Void) async throws {
         let args = try installArguments(game.id)
         try FileManager.default.createDirectory(at: games, withIntermediateDirectories: true)
-        _ = try await run(args, progress: progress)
+        if game.id == Self.genshinID {
+            let dir = try directFolder()
+            try await SpaceEngine.requireIdle(Self.space, under: prefix.deletingLastPathComponent())
+            try FileManager.default.createDirectory(at: dir.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("partial".utf8).write(to: directState, options: .atomic)
+            _ = try await run(["install", dir.path], publisher: true, progress: progress)
+            guard (try? dir.appending(component: "GenshinImpact.exe").resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else {
+                throw SetupError(localized("Download stopped. Check free space and your connection, then choose Install again to resume."))
+            }
+            try Data("ready".utf8).write(to: directState, options: .atomic)
+        } else {
+            _ = try await run(args, progress: progress)
+        }
         guard installed().contains(where: { $0.epicID == game.id }) else {
             throw SetupError(localized("Epic didn’t provide a playable Windows install. Check whether this game requires another publisher’s launcher."))
         }
@@ -293,8 +342,16 @@ struct EpicLibrary: Sendable, Identifiable {
     }
 
     private func run(_ args: [String], input: String? = nil, extra: [String: String] = [:],
-                     progress: (@Sendable (Transfer) async -> Void)? = nil) async throws -> Data {
-        let binary = try await helper()
+                     publisher: Bool = false, progress: (@Sendable (Transfer) async -> Void)? = nil) async throws -> Data {
+        let binary: URL
+        if publisher {
+            guard let tool = publisherTool else {
+                throw SetupError(localized("Vintide is missing a required file. Please reinstall the app."))
+            }
+            binary = tool
+        } else {
+            binary = try await helper()
+        }
         try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let process = Process()
         var env = ProcessInfo.processInfo.environment
@@ -368,7 +425,7 @@ struct EpicLibrary: Sendable, Identifiable {
         guard process.terminationStatus == 0 else {
             switch args.first {
             case "launch": throw SetupError(localized("Epic couldn’t start the game. Check for an update or reconnect your account in Epic Library."))
-            case "-y": throw SetupError(localized("Download stopped. Check free space and your connection, then choose Install again to resume."))
+            case "-y", "install": throw SetupError(localized("Download stopped. Check free space and your connection, then choose Install again to resume."))
             default: throw SetupError(localized("Epic couldn’t connect. Check your internet connection or sign in again."))
             }
         }

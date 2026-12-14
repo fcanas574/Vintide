@@ -200,7 +200,7 @@ struct EpicLibraryView: View {
         }
         .sheet(item: $proposed) { game in
             EpicInstallReview(library: library, game: game, resume: library.canResume(game.id),
-                              update: session.installed[game.id] != nil) {
+                              update: session.installed[game.id].map { game.id != EpicLibrary.genshinID || $0.file.lastPathComponent == "GenshinImpact.exe" } ?? false) {
                 proposed = nil
                 session.install(game, in: library)
             }
@@ -283,6 +283,13 @@ struct EpicInstallReview: View {
                     }
                 }.monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
             }
+            if game.id == EpicLibrary.genshinID {
+                Text("Experimental direct install from HoYoverse with English audio. Gameplay on Mac is unverified. Game protection may prevent launch.")
+                    .fixedSize(horizontal: false, vertical: true)
+                if !checking && size == nil {
+                    Text("Download size unavailable. Try again later.").foregroundStyle(.orange)
+                }
+            }
             if DirectX12.requires(game.title) {
                 Label(DirectX12.advice, systemImage: "display").fixedSize(horizontal: false, vertical: true)
             }
@@ -294,10 +301,10 @@ struct EpicInstallReview: View {
             }
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.actionStyle().keyboardShortcut(.cancelAction)
+                Button("Cancel") { dismiss() }.buttonStyle(.bordered).keyboardShortcut(.cancelAction)
                 Button(resume ? localized("Resume") : update ? localized("Update") : localized("Install"),
                        action: confirm)
-                    .actionStyle(primary: true).disabled(checking || insufficient)
+                    .buttonStyle(.borderedProminent).disabled(checking || insufficient || (game.id == EpicLibrary.genshinID && size == nil))
             }
         }
         .padding(24).frame(width: 470).fixedSize(horizontal: false, vertical: true)
@@ -320,12 +327,16 @@ private struct EpicGameCard: View {
     let remove: () -> Void
     let achievements: () -> Void
 
+    private var needsInstall: Bool {
+        installed == nil || (game.id == EpicLibrary.genshinID && installed?.file.lastPathComponent != "GenshinImpact.exe")
+    }
+
     private var action: String {
-        resume ? localized("Resume") : installed == nil ? localized("Install") : localized("Play")
+        resume ? localized("Resume") : needsInstall ? localized("Install") : localized("Play")
     }
 
     private func perform() {
-        if let installed, !resume { play(installed) } else { install() }
+        if let installed, !needsInstall, !resume { play(installed) } else { install() }
     }
 
     var body: some View {
@@ -354,7 +365,7 @@ private struct EpicGameCard: View {
             Text(game.title).font(.headline).lineLimit(2, reservesSpace: true).help(game.title)
             HStack {
                 Button(action: perform) {
-                    Label(action, systemImage: installed == nil && !resume ? "arrow.down.circle" : "play.fill")
+                    Label(action, systemImage: needsInstall || resume ? "arrow.down.circle" : "play.fill")
                 }.actionStyle(primary: true).disabled(busy)
                 Spacer()
                 Menu { actions } label: { Image(systemName: "ellipsis.circle") }
@@ -364,7 +375,7 @@ private struct EpicGameCard: View {
     }
 
     @ViewBuilder private var actions: some View {
-        if installed != nil { Button("Update", action: install).disabled(busy) }
+        if !needsInstall { Button("Update", action: install).disabled(busy) }
         Button(action: achievements) { Label("Achievements", systemImage: "trophy") }
         Button("Check compatibility…", action: check)
         if let installed {

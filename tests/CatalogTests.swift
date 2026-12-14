@@ -341,6 +341,12 @@ struct CatalogTests {
           "list --platform")
             test -f user.json
             echo '[{"app_name":"Game-123","app_title":"My Game"}]' ;;
+          "info --json")
+            echo '{"manifest":{"disk_size":150000000000,"download_size":140000000000}}' ;;
+          "install "*/"Vintide Genshin")
+            mkdir -p "$2"
+            if test -f fail-direct; then exit 1; fi
+            touch "$2/GenshinImpact.exe" ;;
           "info Game-123")
             test "$3 $4 $5" = "--platform Windows --json"
             echo '{"manifest":{"disk_size":4152664112,"download_size":3826987206}}' ;;
@@ -377,8 +383,27 @@ struct CatalogTests {
         """#
         try script.write(to: mock, atomically: true, encoding: .utf8)
         try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: mock.path)
-        let library = try EpicLibrary(root: root, home: root, helper: { mock })
+        let library = try EpicLibrary(root: root, home: root, publisherTool: mock, helper: { mock })
         try fm.createDirectory(at: library.profile, withIntermediateDirectories: true)
+        let direct = EpicLibrary.Game(app_name: EpicLibrary.genshinID, app_title: "Genshin Impact", metadata: nil)
+        let review = try await library.installSize(direct)
+        precondition(review?.download_size == 140000000000)
+        let fail = library.profile.appending(component: "fail-direct")
+        try Data().write(to: fail)
+        do {
+            try await library.install(direct) { _ in }
+            fatalError("Incomplete publisher download marked playable")
+        } catch {}
+        precondition(library.canResume(direct.id) && library.installed().isEmpty)
+        try fm.removeItem(at: fail)
+        try await library.install(direct) { _ in }
+        precondition(!library.canResume(direct.id) && library.installed().first?.file.lastPathComponent == "GenshinImpact.exe")
+        let directTrash = root.appending(component: "trash-direct")
+        try await library.uninstall(direct.id) { path in
+            try fm.moveItem(at: path, to: directTrash)
+            return directTrash
+        }
+        precondition(library.installed().isEmpty && !library.canResume(direct.id))
         let art = try JSONDecoder().decode(EpicLibrary.Game.self, from: Data(#"""
         {"app_name":"Example","app_title":"Game","metadata":{"keyImages":[
             {"type":"Thumbnail","url":"https://cdn1.epicgames.com/other.jpg"},

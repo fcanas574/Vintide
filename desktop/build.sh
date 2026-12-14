@@ -2,11 +2,12 @@
 set -eu
 cd "$(dirname "$0")/.."
 cargo build --release --locked
+cargo build --manifest-path desktop/sophon/Cargo.toml --target-dir target --release --locked
 bundle="${VINTIDE_APP_OUTPUT:-target/build.noindex/Vintide.app}"
 contents="$bundle/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 cp desktop/Info.plist "$contents/"
-cp target/release/vintide assets/logo.svg "$contents/Resources/"
+cp target/release/vintide target/release/vintide-sophon assets/logo.svg "$contents/Resources/"
 cp -R desktop/Resources/*.lproj "$contents/Resources/"
 mkdir -p target/Vintide.iconset
 for size in 16 32 128 256 512; do

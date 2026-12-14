@@ -975,7 +975,14 @@ struct Library: View {
                     try? await MouseRecovery.prepare(library.prefix) { command in
                         try await execute(["exec", bottle] + command, wine: wine)
                     }
-                    try await library.launch(game, wine: wine)
+                    if game.epicID == EpicLibrary.genshinID && game.file.lastPathComponent == "GenshinImpact.exe" {
+                        guard !library.canResume(EpicLibrary.genshinID),
+                              library.installed().contains(where: { $0.epicID == game.epicID && $0.file == game.file })
+                        else { throw SetupError(localized("Open your Epic library and install this game again.")) }
+                        _ = try await execute(["run", bottle, game.file.path], wine: wine)
+                    } else {
+                        try await library.launch(game, wine: wine)
+                    }
                     return
                 }
                 _ = try await execute(game?.command(in: bottle) ?? ["run", bottle, request.app.path], wine: wine)

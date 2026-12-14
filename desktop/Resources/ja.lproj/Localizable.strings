@@ -360,3 +360,5 @@
 "Some unlocks don’t match Epic’s current achievement list." = "解除済みの一部の実績がEpicの現在のリストと一致しません。";
 "Epic returned no progress record for this game. If you’ve earned achievements, try again later." = "Epicからこのゲームの進行状況が返されませんでした。実績を解除済みの場合は後でもう一度お試しください。";
 "Couldn’t load your achievement progress. Try again later." = "実績の進行状況を読み込めませんでした。後でもう一度お試しください。";
+"Experimental direct install from HoYoverse with English audio. Gameplay on Mac is unverified. Game protection may prevent launch." = "HoYoverseから英語音声付きで直接インストールします（試験機能）。Macでの動作は未確認です。ゲームの保護機能により起動できない場合があります。";
+"Download size unavailable. Try again later." = "ダウンロードサイズを取得できません。後でもう一度お試しください。";

@@ -360,3 +360,5 @@
 "Some unlocks don’t match Epic’s current achievement list." = "Algumas conquistas desbloqueadas não aparecem na lista atual da Epic.";
 "Epic returned no progress record for this game. If you’ve earned achievements, try again later." = "A Epic não retornou dados de progresso para este jogo. Se você desbloqueou conquistas, tente novamente mais tarde.";
 "Couldn’t load your achievement progress. Try again later." = "Não foi possível carregar seu progresso nas conquistas. Tente novamente mais tarde.";
+"Experimental direct install from HoYoverse with English audio. Gameplay on Mac is unverified. Game protection may prevent launch." = "Instalação experimental direto da HoYoverse com áudio em inglês. O jogo ainda não foi testado no Mac. A proteção do jogo pode impedir a inicialização.";
+"Download size unavailable. Try again later." = "Tamanho do download indisponível. Tente novamente mais tarde.";

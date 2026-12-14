@@ -360,3 +360,5 @@
 "Some unlocks don’t match Epic’s current achievement list." = "Einige freigeschaltete Erfolge fehlen in der aktuellen Liste von Epic.";
 "Epic returned no progress record for this game. If you’ve earned achievements, try again later." = "Epic hat für dieses Spiel keinen Fortschritt gemeldet. Wenn du Erfolge freigeschaltet hast, versuche es später erneut.";
 "Couldn’t load your achievement progress. Try again later." = "Dein Fortschritt konnte nicht geladen werden. Versuche es später erneut.";
+"Experimental direct install from HoYoverse with English audio. Gameplay on Mac is unverified. Game protection may prevent launch." = "Experimentelle Installation direkt von HoYoverse mit englischer Sprachausgabe. Das Spiel wurde auf dem Mac noch nicht getestet. Der Spielschutz kann den Start verhindern.";
+"Download size unavailable. Try again later." = "Downloadgröße nicht verfügbar. Versuche es später erneut.";

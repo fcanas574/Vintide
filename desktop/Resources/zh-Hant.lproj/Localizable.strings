@@ -360,3 +360,5 @@
 "Some unlocks don’t match Epic’s current achievement list." = "部分已解鎖的成就與 Epic 目前的成就清單不符。";
 "Epic returned no progress record for this game. If you’ve earned achievements, try again later." = "Epic 未傳回此遊戲的進度記錄。如果你已解鎖成就，請稍後再試。";
 "Couldn’t load your achievement progress. Try again later." = "無法載入成就進度。請稍後再試。";
+"Experimental direct install from HoYoverse with English audio. Gameplay on Mac is unverified. Game protection may prevent launch." = "實驗性功能：直接從 HoYoverse 安裝遊戲和英語語音包。尚未驗證在 Mac 上的遊戲體驗。遊戲保護機制可能會阻止啟動。";
+"Download size unavailable. Try again later." = "無法取得下載大小。請稍後再試。";
