@@ -88,6 +88,20 @@ enum GraphicsStore {
             environment["WINEDLLPATH_DXVK"] = dxvk.path
             environment["VK_DRIVER_FILES"] = dxvk.appending(path: "mvk.json").path
         }
+
+        // Setup, registry helpers and the game share a wineserver. Keep their
+        // sync mode consistent, including when another helper starts first.
+        guard args.count >= 2, ["exec", "run", "config"].contains(args[0]),
+              let prefix = try? SpaceStorage.checkedSpace(args[1], under: root),
+              FileManager.default.fileExists(atPath: prefix.appending(path: ".vintide-genshin").path)
+        else { return }
+        if environment["WINEMSYNC"] == nil && environment["WINEFSYNC"] == nil && environment["WINEESYNC"] == nil {
+            environment["WINEESYNC"] = "1"
+        }
+        guard args[0] == "run", args.count >= 3, args[2].hasSuffix("/GenshinImpact.exe") else { return }
+        if mode == .dxmt && environment["GST_PLUGIN_FEATURE_RANK"] == nil {
+            environment["GST_PLUGIN_FEATURE_RANK"] = "atdec:MAX,avdec_h264:MAX"
+        }
     }
 
     static func ready(_ layer: GraphicsLayer) -> Bool {

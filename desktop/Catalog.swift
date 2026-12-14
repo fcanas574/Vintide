@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import Foundation
 
 struct Package {
@@ -46,30 +47,124 @@ struct SetupError: LocalizedError {
     init(_ text: String, retryable: Bool = true) { errorDescription = text; self.retryable = retryable }
 }
 
+// Only consider driver messages produced during this launch. The log may
+// persist across updates, be truncated, or not exist until the first failure.
+struct GenshinDriverLog {
+    private let file: URL
+    private let previous: (inode: UInt64, size: UInt64, modified: Date)?
+
+    init(executable: URL) {
+        let log = executable.deletingLastPathComponent().appending(path: "driverError.log")
+        file = log
+        previous = Self.metadata(log)
+    }
+
+    private static func metadata(_ url: URL) -> (inode: UInt64, size: UInt64, modified: Date)? {
+        guard let info = try? FileManager.default.attributesOfItem(atPath: url.path),
+              info[.type] as? FileAttributeType == .typeRegular,
+              let inode = info[.systemFileNumber] as? UInt64, let size = info[.size] as? UInt64,
+              let modified = info[.modificationDate] as? Date else { return nil }
+        return (inode, size, modified)
+    }
+
+    func failure() -> String? {
+        guard let current = Self.metadata(file), current.size > 0 else { return nil }
+        var offset: UInt64 = 0
+        if let previous, previous.inode == current.inode {
+            if previous.size == current.size && previous.modified == current.modified { return nil }
+            if previous.size < current.size { offset = previous.size }
+        }
+        let descriptor = open(file.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        guard descriptor >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_ino == current.inode,
+              (info.st_mode & mode_t(S_IFMT)) == mode_t(S_IFREG) else { return nil }
+        if current.size > 8192 { offset = max(offset, current.size - 8192) }
+        do {
+            try handle.seek(toOffset: offset)
+            let data = try handle.read(upToCount: 8192) ?? Data()
+            let text = String(decoding: data.filter { $0 != 0 }, as: UTF8.self)
+            return CommandError.driverSignal(text)
+        } catch { return nil }
+    }
+}
+
+enum GenshinNetwork {
+    // A local redirect is a troubleshooting clue, not proof that a required
+    // endpoint is unreachable. Never modify the hosts file or retain its entries.
+    static func hasLocalRedirect(_ hosts: String) -> Bool {
+        let domains = ["hoyoverse.com", "mihoyo.com", "yuanshen.com"]
+        for line in hosts.split(whereSeparator: \.isNewline) {
+            let fields = line.prefix { $0 != "#" }.split(whereSeparator: \.isWhitespace)
+            guard let address = fields.first,
+                  ["0.0.0.0", "127.0.0.1", "::", "::1"].contains(String(address)) else { continue }
+            for alias in fields.dropFirst() {
+                let host = alias.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                if domains.contains(where: { host == $0 || host.hasSuffix("." + $0) }) { return true }
+            }
+        }
+        return false
+    }
+
+    static func checkHosts() async -> Bool {
+        await Task.detached(priority: .utility) {
+            guard let file = FileHandle(forReadingAtPath: "/etc/hosts") else { return false }
+            defer { try? file.close() }
+            guard let data = try? file.read(upToCount: 4 * 1024 * 1024) else { return false }
+            return hasLocalRedirect(String(decoding: data, as: UTF8.self))
+        }.value
+    }
+}
+
 struct CommandError: LocalizedError {
+    static func driverSignal(_ text: String) -> String? {
+        let report = text.lowercased()
+        for raw in report.split(whereSeparator: \.isNewline).reversed() {
+            let line = String(raw)
+            if line.contains("initdriver failed") {
+                let range = line.range(of: #"\[\s*[0-9]{1,10}(?:\s*,\s*[0-9]{1,10}){1,3}\s*\]"#, options: .regularExpression)
+                return range.map { String(line[$0]) } ?? ""
+            }
+        }
+        if report.contains("zwloaddriver"), report.contains("hoyoprotect"), report.contains("c0000142") {
+            return "0xC0000142"
+        }
+        return nil
+    }
+
+    var exitedWithFive: Bool { details.split(separator: "\n").first == "Exit status 5" }
     // Only report a loader error and a bare DLL name. Wine output can include
     // usernames, full paths and launch arguments.
     var launchCode: String {
-        var code = "?"
+        let first = details.prefix { !$0.isNewline }
+        let code = first.hasPrefix("Exit status ") ? Int32(first.dropFirst(12)).map { String($0) } ?? "?" : "?"
         let report = details.lowercased()
-        let driverFailure = report.contains("initdriver failed") ||
-            (report.contains("hoyokprotect.sys") && report.contains("wdfldr.sys") && report.contains("not found"))
+        var missing: String?
         for raw in report.split(whereSeparator: \.isNewline) {
             let line = String(raw)
-            if line.hasPrefix("exit status "), let status = Int32(line.dropFirst(12)) {
-                code = String(status)
-            }
             if line.contains("err:module:import_dll"), line.contains("not found"),
                let match = line.range(of: #"(?<=library )[a-z0-9_.+-]{1,80}\.dll(?= )"#, options: .regularExpression) {
-                return code + " · " + String(line[match])
+                if missing == nil { missing = String(line[match]) }
             }
         }
-        if driverFailure { return code + " · " + localized("Game driver failed to load") }
-        if report.contains("unhandled exception 0xc0000005") { return code + " · 0xC0000005" }
-        return code
+        let loaderMissing = report.contains("hoyokprotect.sys") && report.split(whereSeparator: \.isNewline)
+            .contains { $0.contains("wdfldr.sys") && $0.contains("not found") }
+        var signals = [code]
+        if let signal = driverFailure ?? Self.driverSignal(details) {
+            signals.append(localized("Game driver failed to load"))
+            if !signal.isEmpty { signals.append(signal) }
+        }
+        if loaderMissing { signals.append("wdfldr.sys") }
+        if let missing { signals.append(missing) }
+        if report.contains("unhandled exception 0xc0000005") || report.contains("exception_access_violation")
+            || report.contains("code=c0000005") { signals.append("0xC0000005") }
+        return signals.joined(separator: " · ")
     }
 
     let details: String
+    var driverFailure: String? = nil
     var errorDescription: String? { localized("The Windows command didn’t finish. Check your engine in the sidebar and try again.") }
 }
 

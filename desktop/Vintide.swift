@@ -38,6 +38,19 @@ private func execute(_ args: [String], wine: String) async throws -> String {
         defer { try? reader.close() }
         if process.terminationStatus != 0 {
             let length = try reader.seekToEnd()
+            if args.first == "run", args.count >= 3, args[2].lowercased().hasSuffix("/genshinimpact.exe") {
+                // Early loader errors can scroll out of the tail during crash reporting.
+                // Bound both reads even if a child is still writing to the log.
+                let chunk: UInt64 = 64 * 1024
+                try reader.seek(toOffset: 0)
+                var data = try reader.read(upToCount: Int(min(length, chunk))) ?? Data()
+                if length > chunk {
+                    if length > 2 * chunk { data.append(10) }
+                    try reader.seek(toOffset: max(chunk, length - chunk))
+                    data.append(try reader.read(upToCount: Int(chunk)) ?? Data())
+                }
+                throw CommandError(details: "Exit status \(process.terminationStatus)\n" + String(decoding: data, as: UTF8.self))
+            }
             try reader.seek(toOffset: length > 8192 ? length - 8192 : 0)
         } else if args.first == "run" || args.first == "config" {
             return ""
@@ -45,8 +58,7 @@ private func execute(_ args: [String], wine: String) async throws -> String {
         let output = String(decoding: try reader.readToEnd() ?? Data(), as: UTF8.self)
             .trimmingCharacters(in: .newlines)
         guard process.terminationStatus == 0 else {
-            let limit = args.first == "run" && args.count >= 3 && args[2].lowercased().hasSuffix("/genshinimpact.exe") ? 8192 : 1800
-            throw CommandError(details: "Exit status \(process.terminationStatus)\n\(output.suffix(limit))")
+            throw CommandError(details: "Exit status \(process.terminationStatus)\n\(output.suffix(1800))")
         }
         return output
     }.value
@@ -147,6 +159,7 @@ struct Library: View {
     @State private var creating = false
     @State private var name = ""
     @State private var notice: String?
+    @State private var genshinFailure: (space: String, message: String)?
     @State private var activity: String?
     @State private var installerWindow: NSRunningApplication?
     @State private var running = 0
@@ -157,7 +170,7 @@ struct Library: View {
     @State private var graphicsTarget: GraphicsTarget?
     @State private var initialCheckFinished = false
 
-    var body: some View {
+    private var libraryContent: some View {
         NavigationSplitView {
             List(selection: $selected) {
                 Label("Discover", systemImage: "square.grid.2x2").tag(catalogID)
@@ -277,6 +290,10 @@ struct Library: View {
                 }
             }
         }
+    }
+
+    private var librarySheets: some View {
+        libraryContent
         .sheet(isPresented: Binding(get: { incomingFile != nil && engineReady && !setup }, set: {
             if !$0 { incomingFile = nil }
         })) {
@@ -426,6 +443,20 @@ struct Library: View {
         } message: {
             Text("A space keeps apps and settings together. Give it a name like Studio or Games.")
         }
+    }
+
+    var body: some View {
+        librarySheets
+        .alert(EpicLibrary.genshinTitle, isPresented: Binding(get: { genshinFailure != nil },
+            set: { if !$0 { genshinFailure = nil } }), presenting: genshinFailure) { failure in
+            if let library = genshinLibrary, library.spaceName == failure.space {
+                Button("Verify game files") {
+                    viewSpace(failure.space)
+                    genshinSession.verify(library)
+                }.disabled(genshinSession.task != nil)
+            }
+            Button("Close", role: .cancel) {}
+        } message: { Text(verbatim: $0.message) }
         .alert("Vintide", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             Button("OK") { notice = nil }
         } message: { Text(notice ?? "") }
@@ -1062,7 +1093,21 @@ struct Library: View {
                                 try await runSetup(args, wine: wine)
                             }, progress: { message in await MainActor.run { activity = message } })
                         }
-                        _ = try await execute(["run", bottle, game.file.path], wine: wine)
+                        let log = GenshinDriverLog(executable: game.file)
+                        do {
+                            _ = try await execute(["run", bottle, game.file.path], wine: wine)
+                        } catch var failure as CommandError {
+                            failure.driverFailure = log.failure()
+                            if standalone, failure.exitedWithFive {
+                                var message = genshinMessage(failure, wine: wine, bottle: bottle)
+                                if await GenshinNetwork.checkHosts() {
+                                    message += "\n\n" + localized("Some HoYoverse addresses point to this Mac. Check your network filters or /etc/hosts before trying again.")
+                                }
+                                genshinFailure = (bottle, message)
+                                return
+                            }
+                            throw failure
+                        }
                     } else {
                         try? await MouseRecovery.prepare(library.prefix) { command in
                             try await execute(["exec", bottle] + command, wine: wine)
@@ -1077,16 +1122,21 @@ struct Library: View {
             } catch {
                 if request.app.lastPathComponent.lowercased() == "genshinimpact.exe",
                    let failure = error as? CommandError {
-                    let engine = Engine.allCases.first { $0.path == wine }?.rawValue ?? "Wine"
-                    let graphics = wine == Engine.sikarugir.path ? " · " + GraphicsStore.selected(bottle).rawValue : ""
-                    notice = localized("Genshin Impact stopped unexpectedly. Exit code %@.", failure.launchCode)
-                        + "\n" + engine + graphics + " · macOS " + ProcessInfo.processInfo.operatingSystemVersionString
+                    notice = genshinMessage(failure, wine: wine, bottle: bottle)
                 } else if game?.epicID != nil { notice = error.localizedDescription }
                 else if let game, let service = game.service {
                     notice = localized("Couldn’t start %@ through %@. Open %@ in this space, sign in and try launching the game from its library.", game.title, service, service)
                 } else { notice = error.localizedDescription }
             }
         }
+    }
+
+    private func genshinMessage(_ failure: CommandError, wine: String, bottle: String) -> String {
+        let engine = Engine.allCases.first { $0.path == wine }?.rawValue ?? "Wine"
+        let graphics = wine == Engine.sikarugir.path ? " · " + GraphicsStore.selected(bottle).rawValue : ""
+        return localized("Genshin Impact stopped unexpectedly. Exit code %@.", failure.launchCode)
+            + "\nVintide " + AppRelease.current + " · " + engine + graphics
+            + "\nmacOS " + ProcessInfo.processInfo.operatingSystemVersionString
     }
 
     private func reload(prefer: String? = nil) async {

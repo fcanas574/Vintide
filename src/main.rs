@@ -44,6 +44,19 @@ fn ready(p: &Path) -> bool {
         && p.join(".vintide").is_file()
         && p.join("drive_c").is_dir()
 }
+// Give the managed client a stable C: path, without translating arbitrary
+// executables, external drives or symlinks outside the prefix.
+fn genshin_path(prefix: &Path, file: &Path) -> Option<String> {
+    if file.file_name()? != "GenshinImpact.exe" || !prefix.join(".vintide-genshin").is_file() {
+        return None;
+    }
+    let drive = prefix.canonicalize().ok()?.join("drive_c");
+    let relative = file.strip_prefix(drive).ok()?.to_str()?;
+    if relative.contains(['\\', ':']) {
+        return None;
+    }
+    Some(format!("C:\\{}", relative.replace('/', "\\")))
+}
 fn launch(cmd: &mut Command) -> io::Result<u8> {
     let status = cmd.status().map_err(|e| {
         io::Error::new(
@@ -194,11 +207,13 @@ fn run() -> io::Result<u8> {
                 "exe" => {}
                 _ => return Err(io::Error::other("Choose an .exe, .msi or .lnk")),
             }
-            launch(
-                wine.current_dir(file.parent().unwrap())
-                    .arg(file)
-                    .args(&args[3..]),
-            )
+            wine.current_dir(file.parent().unwrap());
+            if let Some(windows_path) = genshin_path(&path, &file) {
+                wine.arg(windows_path);
+            } else {
+                wine.arg(file);
+            }
+            launch(wine.args(&args[3..]))
         }
         _ => unreachable!(),
     }

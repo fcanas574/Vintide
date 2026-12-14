@@ -379,3 +379,5 @@
 "Missing, changed or outdated files: %@" = "不足、変更、または古いファイル：%@";
 "Repair and update" = "修復して更新";
 "Couldn’t verify game files. Check your connection and try again." = "ゲームファイルを検証できませんでした。接続を確認してもう一度お試しください。";
+"Download ZIP" = "ZIPをダウンロード";
+"Some HoYoverse addresses point to this Mac. Check your network filters or /etc/hosts before trying again." = "一部の HoYoverse アドレスがこの Mac を指しています。ネットワークフィルタまたは /etc/hosts を確認してから、もう一度お試しください。";

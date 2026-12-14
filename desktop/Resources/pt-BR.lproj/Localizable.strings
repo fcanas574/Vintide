@@ -379,3 +379,5 @@
 "Missing, changed or outdated files: %@" = "Arquivos ausentes, alterados ou desatualizados: %@";
 "Repair and update" = "Reparar e atualizar";
 "Couldn’t verify game files. Check your connection and try again." = "Não foi possível verificar os arquivos do jogo. Confira sua conexão e tente novamente.";
+"Download ZIP" = "Baixar ZIP";
+"Some HoYoverse addresses point to this Mac. Check your network filters or /etc/hosts before trying again." = "Alguns endereços da HoYoverse apontam para este Mac. Confira os filtros de rede ou o arquivo /etc/hosts antes de tentar novamente.";

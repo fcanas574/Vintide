@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.3-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.4-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -156,6 +156,23 @@ update** opens the download review. An older version can also cause differences.
 
 If startup fails, the alert includes the exit code, engine, graphics layer
 and macOS version. Exit code 5 alone does not identify a driver failure.
+
+If you see **exit code 5** in the standalone space, choose **Verify game files**
+in the alert. If the scan is clean, keep the installation. Reinstalling the
+same files is unlikely to help. Check the other details in the alert.
+
+- A missing DLL name helps identify a dependency. Include its exact name in a report.
+- A game driver error such as `[4,1114,0]` or a missing `wdfldr.sys` points to
+  a startup problem that can occur before graphics initialization. If Vintide
+  detects local HoYoverse redirects, review your network filters. Vintide
+  never edits your hosts file.
+- `0xC0000005` indicates an access violation. It can occur alongside a driver
+  error, so include both when reporting a crash.
+
+For a reproducible report, include the Vintide version, Mac chip, macOS build,
+engine, graphics layer, verification result, alert text and last screen seen.
+Keep account details and raw logs private.
+
 Sign in inside the game
 with your existing HoYoverse account and choose your usual server.
 [HoYoverse’s account guide](https://support.hoyoverse.com/hc/en-us/articles/49686220120217-I-ve-recently-changed-my-device-and-I-ve-lost-my-game-progress-what-should-I-do)

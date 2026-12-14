@@ -50,6 +50,7 @@ struct AppSettings: View {
 struct ReleaseLink: View {
     @Environment(\.locale) private var locale
     @EnvironmentObject private var installer: SignedUpdater
+    @State private var showDetails = false
     let version: String
     var body: some View {
         HStack {
@@ -64,7 +65,19 @@ struct ReleaseLink: View {
                 Spacer()
             case .idle, .failed:
                 if installer.stage == .failed {
-                    Text("Update failed.")
+                    if installer.failureDetails.isEmpty {
+                        Text("Update failed.")
+                    } else {
+                        Button { showDetails = true } label: {
+                            Label("Update failed.", systemImage: "info.circle")
+                        }
+                        .help("Technical details")
+                        .alert("Update failed.", isPresented: $showDetails) {
+                            Button("OK") {}
+                        } message: {
+                            Text(verbatim: installer.failureDetails)
+                        }
+                    }
                     Spacer()
                     Button("Try again") { installer.download(version) }
                 } else {
@@ -75,7 +88,11 @@ struct ReleaseLink: View {
                     }
                 }
             }
-            Link("View release", destination: URL(string: "https://github.com/fcanas574/Vintide/releases/tag/v" + version)!)
+            if installer.stage == .failed {
+                Link("Download ZIP", destination: URL(string: "https://github.com/fcanas574/Vintide/releases/download/v\(version)/Vintide-\(version)-macOS-arm64.zip")!)
+            } else {
+                Link("View release", destination: URL(string: "https://github.com/fcanas574/Vintide/releases/tag/v" + version)!)
+            }
         }
     }
 }
