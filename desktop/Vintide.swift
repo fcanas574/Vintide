@@ -45,7 +45,8 @@ private func execute(_ args: [String], wine: String) async throws -> String {
         let output = String(decoding: try reader.readToEnd() ?? Data(), as: UTF8.self)
             .trimmingCharacters(in: .newlines)
         guard process.terminationStatus == 0 else {
-            throw CommandError(details: "Exit status \(process.terminationStatus)\n\(output.suffix(1800))")
+            let limit = args.first == "run" && args.count >= 3 && args[2].lowercased().hasSuffix("/genshinimpact.exe") ? 8192 : 1800
+            throw CommandError(details: "Exit status \(process.terminationStatus)\n\(output.suffix(limit))")
         }
         return output
     }.value
@@ -912,7 +913,7 @@ struct Library: View {
                 EpicLibraryView(library: library, session: library.standalone ? genshinSession : epicSession, play: { app in
                     guard engineReady else { showSetup(space: bottle); return }
                     let request = LaunchRequest(space: bottle, app: app.file, installers: [])
-                    runApp(request, with: [], game: library.standalone ? nil : app)
+                    runApp(request, with: [], game: app)
                 }, check: { title in
                     compatibilitySearch = title
                     selected = compatibilityID
@@ -1050,16 +1051,22 @@ struct Library: View {
             }
             do {
                 if let game, game.epicID != nil {
-                    let library = try EpicLibrary()
-                    try? await MouseRecovery.prepare(library.prefix) { command in
-                        try await execute(["exec", bottle] + command, wine: wine)
-                    }
+                    let standalone = bottle == genshinLibrary?.spaceName
+                    let library = try EpicLibrary(standaloneSpace: standalone ? bottle : nil)
                     if game.epicID == EpicLibrary.genshinID && game.file.lastPathComponent == "GenshinImpact.exe" {
-                        guard !library.canResume(EpicLibrary.genshinID),
-                              library.installed().contains(where: { $0.epicID == game.epicID && $0.file == game.file })
-                        else { throw SetupError(localized("Open your Epic library and install this game again.")) }
+                        do {
+                            activity = localized("Checking %@…", EpicLibrary.genshinTitle)
+                            defer { activity = nil }
+                            try await library.checkGenshin(game.file)
+                            try await Launcher.prepareGenshin(in: bottle, run: { args in
+                                try await runSetup(args, wine: wine)
+                            }, progress: { message in await MainActor.run { activity = message } })
+                        }
                         _ = try await execute(["run", bottle, game.file.path], wine: wine)
                     } else {
+                        try? await MouseRecovery.prepare(library.prefix) { command in
+                            try await execute(["exec", bottle] + command, wine: wine)
+                        }
                         try await library.launch(game, wine: wine)
                     }
                     return
@@ -1068,7 +1075,13 @@ struct Library: View {
                 if Launcher(rawValue: bottle) != nil { await reload() }
                 else if selected == bottle { revision += 1 }
             } catch {
-                if game?.epicID != nil { notice = error.localizedDescription }
+                if request.app.lastPathComponent.lowercased() == "genshinimpact.exe",
+                   let failure = error as? CommandError {
+                    let engine = Engine.allCases.first { $0.path == wine }?.rawValue ?? "Wine"
+                    let graphics = wine == Engine.sikarugir.path ? " · " + GraphicsStore.selected(bottle).rawValue : ""
+                    notice = localized("Genshin Impact stopped unexpectedly. Exit code %@.", failure.launchCode)
+                        + "\n" + engine + graphics + " · macOS " + ProcessInfo.processInfo.operatingSystemVersionString
+                } else if game?.epicID != nil { notice = error.localizedDescription }
                 else if let game, let service = game.service {
                     notice = localized("Couldn’t start %@ through %@. Open %@ in this space, sign in and try launching the game from its library.", game.title, service, service)
                 } else { notice = error.localizedDescription }

@@ -370,3 +370,7 @@
 "Restart now" = "立即重新啟動";
 "Update failed." = "更新失敗。";
 "Download update" = "下載更新";
+"Genshin Impact stopped unexpectedly. Exit code %@." = "原神意外結束。結束代碼 %@。";
+"Game driver failed to load" = "遊戲驅動程式載入失敗";
+"Choose Update to check and repair the game files." = "選擇「更新」以檢查並修復遊戲檔案。";
+"Play checks the game files and installs missing Visual C++ components." = "按下「開始遊戲」會檢查遊戲檔案並安裝缺少的 Visual C++ 元件。";

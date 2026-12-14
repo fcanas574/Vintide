@@ -47,6 +47,28 @@ struct SetupError: LocalizedError {
 }
 
 struct CommandError: LocalizedError {
+    // Only report a loader error and a bare DLL name. Wine output can include
+    // usernames, full paths and launch arguments.
+    var launchCode: String {
+        var code = "?"
+        let report = details.lowercased()
+        let driverFailure = report.contains("initdriver failed") ||
+            (report.contains("hoyokprotect.sys") && report.contains("wdfldr.sys") && report.contains("not found"))
+        for raw in report.split(whereSeparator: \.isNewline) {
+            let line = String(raw)
+            if line.hasPrefix("exit status "), let status = Int32(line.dropFirst(12)) {
+                code = String(status)
+            }
+            if line.contains("err:module:import_dll"), line.contains("not found"),
+               let match = line.range(of: #"(?<=library )[a-z0-9_.+-]{1,80}\.dll(?= )"#, options: .regularExpression) {
+                return code + " · " + String(line[match])
+            }
+        }
+        if driverFailure { return code + " · " + localized("Game driver failed to load") }
+        if report.contains("unhandled exception 0xc0000005") { return code + " · 0xC0000005" }
+        return code
+    }
+
     let details: String
     var errorDescription: String? { localized("The Windows command didn’t finish. Check your engine in the sidebar and try again.") }
 }
@@ -94,6 +116,45 @@ enum Launcher: String, CaseIterable, Identifiable {
         return parts.count >= 3 && !parts.lexicographicallyPrecedes([14, 44, 35211])
     }
 
+    static func ensureRuntimes(in space: String, run: ([String]) async throws -> String,
+                               download: (Package, String) async throws -> URL,
+                               progress: (String) async -> Void,
+                               missing: (String, Error?) throws -> Never) async throws {
+        for (arch, dependency) in Self.dependencies {
+            let key = #"HKLM\Software\Microsoft\VisualStudio\14.0\VC\Runtimes\"# + arch
+            let probe = ["exec", space, "reg", "query", key, arch == "x86" ? "/reg:32" : "/reg:64"]
+            func installed() async -> Bool {
+                guard let output = try? await run(probe) else { return false }
+                return Self.runtimeReady(output)
+            }
+            if await installed() { continue }
+            let label = arch == "x86" ? "Visual C++ (32-bit)" : "Visual C++ (64-bit)"
+            let file = try await download(dependency, label)
+            await progress(localized("Opening %@ setup. This can take a minute…", label))
+            var failure: Error?
+            do { _ = try await run(["run", space, file.path, "/install", "/norestart"]) }
+            catch { failure = error }
+            await progress(localized("Checking %@…", label))
+            guard await installed() else {
+                try missing(label, failure)
+            }
+        }
+    }
+
+    static func prepareGenshin(in space: String, run: ([String]) async throws -> String,
+                               progress: (String) async -> Void) async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await ensureRuntimes(in: space, run: run, download: { package, label in
+            await progress(localized("Downloading %@…", label))
+            return try await package.download(into: folder)
+        }, progress: progress) { label, _ in
+            throw SetupError(localized("%@ is still needed", label) + "\n" +
+                localized("Try again and finish the Microsoft installer before continuing to %@.", EpicLibrary.genshinTitle))
+        }
+    }
+
     func location(in paths: String) -> URL? {
         let matches = paths.split(separator: "\n").filter { $0.lowercased().hasSuffix("/" + executable) }
         // Epic's first update also installs a same-named Engine binary.
@@ -139,25 +200,9 @@ enum Launcher: String, CaseIterable, Identifiable {
                 try await prepareMetal()
             }
         }
-        for (arch, dependency) in Self.dependencies {
-            let key = #"HKLM\Software\Microsoft\VisualStudio\14.0\VC\Runtimes\"# + arch
-            let probe = ["exec", rawValue, "reg", "query", key, arch == "x86" ? "/reg:32" : "/reg:64"]
-            func installed() async -> Bool {
-                guard let output = try? await run(probe) else { return false }
-                return Self.runtimeReady(output)
-            }
-            if await installed() { continue }
-            let label = arch == "x86" ? "Visual C++ (32-bit)" : "Visual C++ (64-bit)"
-            let file = try await download(dependency, name: label)
-            await progress(localized("Opening %@ setup. This can take a minute…", label))
-            var failure: Error?
-            do { _ = try await run(["run", rawValue, file.path, "/install", "/norestart"]) }
-            catch { failure = error }
-            await progress(localized("Checking %@…", label))
-            guard await installed() else {
-                throw InstallationIssue(self, localized("%@ is still needed", label),
-                    localized("Try again and finish the Microsoft installer before continuing to %@.", title), error: failure)
-            }
+        try await Self.ensureRuntimes(in: rawValue, run: run, download: download, progress: progress) { label, failure in
+            throw InstallationIssue(self, localized("%@ is still needed", label),
+                localized("Try again and finish the Microsoft installer before continuing to %@.", title), error: failure)
         }
         guard self == .steam else { return }
         let installer = try await download(Self.steamInstaller, name: rawValue)

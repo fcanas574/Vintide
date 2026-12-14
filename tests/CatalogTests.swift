@@ -7,6 +7,12 @@ struct CatalogTests {
         precondition(InstallerWindow(file: URL(filePath: "VC_redist.x64.exe"))?.title == "Visual C++ (64-bit)")
         precondition(InstallerWindow(file: URL(filePath: "Epic.msi")) == nil)
         precondition(InstallerWindow(file: URL(filePath: "SteamSetup.exe")) == nil)
+        let missing = CommandError(details: "Exit status 53\nerr:module:import_dll Library MSVCP140.dll (which is needed by C:/private/game.exe) not found")
+        precondition(missing.launchCode == "53 · msvcp140.dll")
+        precondition(CommandError(details: "Exit status 1\nprivate/user.dll not found").launchCode == "1")
+        precondition(CommandError(details: "Exit status 5\n").launchCode == "5")
+        precondition(CommandError(details: "Exit status 5\ninitDriver Failed").launchCode.contains("driver"))
+        precondition(CommandError(details: "Exit status 5\nUnhandled exception 0xc0000005").launchCode.contains("0xC0000005"))
         try await checkAppUpdates()
         try await checkSpaceFiles()
         try checkLibrary()
@@ -33,6 +39,19 @@ struct CatalogTests {
         precondition(!Launcher.runtimeReady(old))
         precondition(Launcher.runtimeReady(current))
         precondition(!Launcher.runtimeReady("Version REG_SZ v14.44.35211.00"))
+        var verified = false
+        var gameDownloads = [String]()
+        for _ in 0..<2 {
+            try await Launcher.ensureRuntimes(in: "Genshin Impact 2", run: { args in
+                precondition(args[1] == "Genshin Impact 2")
+                if args.first == "run" { verified = true; return "" }
+                return args.last == "/reg:32" || verified ? current : old
+            }, download: { package, _ in
+                gameDownloads.append(package.file)
+                return URL(filePath: "/tmp/" + package.file)
+            }, progress: { _ in }, missing: { _, _ in fatalError("Missing runtime") })
+        }
+        precondition(gameDownloads == ["VC_redist.x64.exe"])
         for item in Launcher.allCases {
             var completed = Set<String>()
             var downloads = [String]()
@@ -246,6 +265,9 @@ struct CatalogTests {
         let name = "VintideTests." + UUID().uuidString
         let defaults = UserDefaults(suiteName: name)!
         defer { defaults.removePersistentDomain(forName: name) }
+        let hotfix = AppRelease(tag_name: "v0.8.2", draft: false, prerelease: false)
+        let upgrade = try hotfix.newerVersion(than: "0.8.1")
+        precondition(upgrade == "0.8.2")
         let newer = AppRelease(tag_name: "v0.10.0", draft: false, prerelease: false)
         let same = try newer.newerVersion(than: "0.10.0")
         let older = try newer.newerVersion(than: "1.0.0")
@@ -331,7 +353,7 @@ struct CatalogTests {
         let script = #"""
         #!/bin/sh
         set -eu
-        if test "$1" = install || test "$2" = --json; then
+        if test "$1" = install || test "$1" = check-startup || test "$2" = --json; then
             test -z "${LEGENDARY_CONFIG_PATH:-}"
         else
             test . -ef "$LEGENDARY_CONFIG_PATH"
@@ -347,6 +369,9 @@ struct CatalogTests {
             echo '[{"app_name":"Game-123","app_title":"My Game"}]' ;;
           "info --json")
             echo '{"manifest":{"disk_size":150000000000,"download_size":140000000000}}' ;;
+          "check-startup "*/"Vintide Genshin")
+            test -f "$2/GenshinImpact.exe"
+            test ! -f fail-check ;;
           "install "*/"Vintide Genshin")
             mkdir -p "$2"
             if test -f fail-direct; then exit 1; fi
@@ -420,6 +445,14 @@ struct CatalogTests {
         try await solo.install(direct) { _ in }
         precondition(solo.installed().count == 1 && library.installed().isEmpty)
         precondition(solo.installed()[0].file.path.hasPrefix(solo.prefix.path + "/drive_c/"))
+        let exe = solo.installed()[0].file
+        try await solo.checkGenshin(exe)
+        try Data().write(to: soloDir.appending(path: "fail-check"))
+        do {
+            try await solo.checkGenshin(exe)
+            fatalError("Accepted a failed startup check")
+        } catch is SetupError {}
+        precondition(solo.installed().count == 1 && !solo.canResume(direct.id))
         try await solo.uninstall(direct.id) { path in
             let trash = root.appending(component: "solo-trash")
             try fm.moveItem(at: path, to: trash)

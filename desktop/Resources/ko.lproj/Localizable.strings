@@ -370,3 +370,7 @@
 "Restart now" = "지금 재시작";
 "Update failed." = "업데이트에 실패했습니다.";
 "Download update" = "업데이트 다운로드";
+"Genshin Impact stopped unexpectedly. Exit code %@." = "원신이 예기치 않게 종료되었습니다. 종료 코드 %@.";
+"Game driver failed to load" = "게임 드라이버를 불러오지 못했습니다";
+"Choose Update to check and repair the game files." = "업데이트를 선택하여 게임 파일을 확인하고 복구하세요.";
+"Play checks the game files and installs missing Visual C++ components." = "플레이를 누르면 게임 파일을 확인하고 누락된 Visual C++ 구성 요소를 설치합니다.";

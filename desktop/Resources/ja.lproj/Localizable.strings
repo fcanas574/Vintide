@@ -370,3 +370,7 @@
 "Restart now" = "今すぐ再起動";
 "Update failed." = "アップデートに失敗しました。";
 "Download update" = "アップデートをダウンロード";
+"Genshin Impact stopped unexpectedly. Exit code %@." = "原神が予期せず終了しました。終了コード %@。";
+"Game driver failed to load" = "ゲームドライバの読み込みに失敗しました";
+"Choose Update to check and repair the game files." = "「アップデート」を選択してゲームファイルを確認し、修復してください。";
+"Play checks the game files and installs missing Visual C++ components." = "「プレイ」を選ぶとゲームファイルを確認し、不足している Visual C++ コンポーネントをインストールします。";

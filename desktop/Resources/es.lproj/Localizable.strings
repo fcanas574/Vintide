@@ -370,3 +370,7 @@
 "Restart now" = "Reiniciar ahora";
 "Update failed." = "Falló la actualización.";
 "Download update" = "Descargar actualización";
+"Genshin Impact stopped unexpectedly. Exit code %@." = "Genshin Impact se cerró inesperadamente. Código de salida %@.";
+"Game driver failed to load" = "No se pudo cargar el controlador del juego";
+"Choose Update to check and repair the game files." = "Elige Actualizar para comprobar y reparar los archivos del juego.";
+"Play checks the game files and installs missing Visual C++ components." = "Al pulsar Jugar, se comprueban los archivos del juego y se instalan los componentes de Visual C++ que falten.";

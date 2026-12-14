@@ -171,6 +171,8 @@ struct EpicLibraryView: View {
                                     .buttonStyle(.borderedProminent)
                             }
                         }.disabled(session.task != nil)
+                        Text("Play checks the game files and installs missing Visual C++ components.")
+                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         Label("Sign in to HoYoverse in the game. Use the same account and server to keep your progress. No Epic sign-in is needed.", systemImage: "person.crop.circle")
                             .fixedSize(horizontal: false, vertical: true)
                         Text("Experimental direct install from HoYoverse with English audio. Gameplay on Mac is unverified. Game protection may prevent launch.")

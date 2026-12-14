@@ -328,7 +328,53 @@ fn install(http: &Client, root: &Path, jobs: &[(String, Asset)]) -> Result<()> {
         Ok(())
     })
 }
+// Check the startup files against the installed publisher manifest offline.
+// This detects corruption, not authenticity. Never follow paths supplied by the manifest.
+fn check_startup(root: &Path) -> Result<()> {
+    ensure!(root.symlink_metadata()?.is_dir(), "invalid game directory");
+    let list = root.join("pkg_version");
+    let meta = list.symlink_metadata()?;
+    ensure!(meta.is_file() && meta.len() < 16 << 20, "invalid file list");
+    let mut required = HashSet::from([
+        "GenshinImpact.exe",
+        "mhypbase.dll",
+        "rtlbase.dll",
+        "HoYoKProtect.sys",
+    ]);
+    for line in fs::read_to_string(list)?
+        .trim_start_matches('\u{feff}')
+        .lines()
+    {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let entry: Value = serde_json::from_str(line)?;
+        let name = text(&entry["remoteName"])?;
+        if !required.remove(name) {
+            continue;
+        }
+        let path = root.join(name);
+        let file = Asset {
+            size: entry["fileSize"].as_u64().context("missing file size")?,
+            hash: text(&entry["md5"])?.to_ascii_lowercase(),
+            ..Default::default()
+        };
+        ensure!(
+            file.size > 0 && path.symlink_metadata()?.is_file() && valid(&path, &file)?,
+            "invalid startup file"
+        );
+        if required.is_empty() {
+            return Ok(());
+        }
+    }
+    bail!("missing startup files")
+}
 fn main() -> Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("check-startup") {
+        return check_startup(Path::new(
+            &std::env::args_os().nth(2).context("missing directory")?,
+        ));
+    }
     let http = Client::builder()
         .redirect(Policy::none())
         .timeout(Duration::from_secs(90))
@@ -358,6 +404,32 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn startup_files() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("vintide-check-{}", std::process::id()));
+        fs::create_dir(&root)?;
+        let mut records = Vec::new();
+        for name in [
+            "GenshinImpact.exe",
+            "mhypbase.dll",
+            "rtlbase.dll",
+            "HoYoKProtect.sys",
+        ] {
+            fs::write(root.join(name), b"abc")?;
+            records.push(json!({"remoteName":name,"md5":digest(b"abc"),"fileSize":3}).to_string());
+        }
+        fs::write(root.join("pkg_version"), records.join("\n"))?;
+        check_startup(&root)?;
+        let file = root.join("rtlbase.dll");
+        fs::write(&file, b"xyz")?;
+        assert!(check_startup(&root).is_err());
+        fs::remove_file(&file)?;
+        assert!(check_startup(&root).is_err());
+        std::os::unix::fs::symlink(root.join("mhypbase.dll"), &file)?;
+        assert!(check_startup(&root).is_err());
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
     #[test]
     fn paths() {
         for name in [
@@ -399,6 +471,30 @@ mod tests {
         assert!(output(&root, "escape/file").is_err());
         fs::remove_dir_all(root)?;
         Ok(())
+    }
+    #[test]
+    #[ignore = "Downloads the global client startup files from HoYoverse"]
+    fn live_startup() -> Result<()> {
+        let http = Client::builder()
+            .redirect(Policy::none())
+            .timeout(Duration::from_secs(180))
+            .build()?;
+        let mut jobs = plan(&http, &packages(&http)?)?;
+        jobs.retain(|(_, a)| {
+            matches!(
+                a.name.as_str(),
+                "pkg_version"
+                    | "GenshinImpact.exe"
+                    | "mhypbase.dll"
+                    | "rtlbase.dll"
+                    | "HoYoKProtect.sys"
+            )
+        });
+        let dir = std::env::temp_dir().join(format!("vintide-startup-{}", std::process::id()));
+        fs::create_dir(&dir)?;
+        let result = install(&http, &dir, &jobs).and_then(|_| check_startup(&dir));
+        fs::remove_dir_all(dir)?;
+        result
     }
     #[test]
     #[ignore = "Live publisher manifests and one small asset"]

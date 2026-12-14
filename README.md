@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.1-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.2-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -143,7 +143,15 @@ account is required. Vintide downloads the global Windows client and English
 audio from HoYoverse. The Rust helper checks manifests, chunks and files.
 **Resume** rechecks partial files. **Update** checks the latest full manifests.
 
-**Play** starts the game directly in its own space. Sign in inside the game
+**Play** checks the global client’s startup files against its local
+`pkg_version` manifest and verifies the 32-bit and 64-bit Visual C++ runtimes
+in that space. This works with existing installations. Follow any Microsoft
+setup prompts. If the file check fails, use **Update** to repair or update
+the game. Verified files are reused.
+
+If startup fails, the alert includes the exit code, engine, graphics layer
+and macOS version. Exit code 5 alone does not identify a driver failure.
+Sign in inside the game
 with your existing HoYoverse account and choose your usual server.
 [HoYoverse’s account guide](https://support.hoyoverse.com/hc/en-us/articles/49686220120217-I-ve-recently-changed-my-device-and-I-ve-lost-my-game-progress-what-should-I-do)
 explains how linked sign-in methods work. Vintide does not collect HoYoverse

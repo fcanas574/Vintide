@@ -98,6 +98,17 @@ struct EpicLibrary: Sendable, Identifiable {
         return LibraryApp(title: "Genshin Impact", icon: file, file: file, launcher: .epic, epicID: Self.genshinID)
     }
 
+    func checkGenshin(_ file: URL) async throws {
+        guard directGame?.file == file else {
+            throw SetupError(localized("Choose Update to check and repair the game files."))
+        }
+        do {
+            _ = try await run(["check-startup", file.deletingLastPathComponent().path], publisher: true)
+        } catch {
+            throw SetupError(localized("Choose Update to check and repair the game files."))
+        }
+    }
+
     var pendingSetup: URL { prefix.appending(component: ".vintide-epic-pending") }
     var needsSetup: Bool { FileManager.default.fileExists(atPath: pendingSetup.path) }
 
