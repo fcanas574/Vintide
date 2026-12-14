@@ -374,3 +374,8 @@
 "Game driver failed to load" = "게임 드라이버를 불러오지 못했습니다";
 "Choose Update to check and repair the game files." = "업데이트를 선택하여 게임 파일을 확인하고 복구하세요.";
 "Play checks the game files and installs missing Visual C++ components." = "플레이를 누르면 게임 파일을 확인하고 누락된 Visual C++ 구성 요소를 설치합니다.";
+"Verify game files" = "게임 파일 검사";
+"All game files match the latest version." = "모든 게임 파일이 최신 버전과 일치합니다.";
+"Missing, changed or outdated files: %@" = "누락되거나 변경된 파일 또는 이전 버전 파일: %@";
+"Repair and update" = "복구 및 업데이트";
+"Couldn’t verify game files. Check your connection and try again." = "게임 파일을 검사할 수 없습니다. 연결을 확인하고 다시 시도하세요.";

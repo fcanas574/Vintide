@@ -374,3 +374,8 @@
 "Game driver failed to load" = "Game driver failed to load";
 "Choose Update to check and repair the game files." = "Choose Update to check and repair the game files.";
 "Play checks the game files and installs missing Visual C++ components." = "Play checks the game files and installs missing Visual C++ components.";
+"Verify game files" = "Verify game files";
+"All game files match the latest version." = "All game files match the latest version.";
+"Missing, changed or outdated files: %@" = "Missing, changed or outdated files: %@";
+"Repair and update" = "Repair and update";
+"Couldn’t verify game files. Check your connection and try again." = "Couldn’t verify game files. Check your connection and try again.";

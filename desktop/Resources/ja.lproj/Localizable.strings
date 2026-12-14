@@ -374,3 +374,8 @@
 "Game driver failed to load" = "ゲームドライバの読み込みに失敗しました";
 "Choose Update to check and repair the game files." = "「アップデート」を選択してゲームファイルを確認し、修復してください。";
 "Play checks the game files and installs missing Visual C++ components." = "「プレイ」を選ぶとゲームファイルを確認し、不足している Visual C++ コンポーネントをインストールします。";
+"Verify game files" = "ゲームファイルを検証";
+"All game files match the latest version." = "すべてのゲームファイルが最新バージョンと一致しています。";
+"Missing, changed or outdated files: %@" = "不足、変更、または古いファイル：%@";
+"Repair and update" = "修復して更新";
+"Couldn’t verify game files. Check your connection and try again." = "ゲームファイルを検証できませんでした。接続を確認してもう一度お試しください。";

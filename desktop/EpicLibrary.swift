@@ -98,6 +98,17 @@ struct EpicLibrary: Sendable, Identifiable {
         return LibraryApp(title: "Genshin Impact", icon: file, file: file, launcher: .epic, epicID: Self.genshinID)
     }
 
+    func verifyGenshin(progress: @escaping @Sendable (Transfer) async -> Void) async throws -> Int {
+        guard state == "ready" else { throw SetupError(localized("Choose Update to check and repair the game files.")) }
+        try await SpaceEngine.requireIdle(spaceName, under: prefix.deletingLastPathComponent())
+        let dir = try directFolder()
+        let output = try await run(["verify", dir.path, "--json"], publisher: true, progress: progress)
+        guard let count = try? JSONDecoder().decode(Int.self, from: output), count >= 0 else {
+            throw SetupError(localized("Couldn’t verify game files. Check your connection and try again."))
+        }
+        return count
+    }
+
     func checkGenshin(_ file: URL) async throws {
         guard directGame?.file == file else {
             throw SetupError(localized("Choose Update to check and repair the game files."))
@@ -407,7 +418,8 @@ struct EpicLibrary: Sendable, Identifiable {
         let output = await withTaskCancellationHandler {
             await Task.detached {
                 var result = Data()
-                if captureOutput { result = stdout.fileHandleForReading.readDataToEndOfFile() }
+                // Verification streams progress and returns a single count. Drain progress
+                // before awaiting that final result so the helper cannot block on stderr.
                 if let progress {
                     var buffer = ""
                     var transfer = Transfer()
@@ -423,6 +435,7 @@ struct EpicLibrary: Sendable, Identifiable {
                         if transfer != previous { await progress(transfer) }
                     }
                 }
+                if captureOutput { result = stdout.fileHandleForReading.readDataToEndOfFile() }
                 for await _ in finished {}
                 return result
             }.value
@@ -447,6 +460,7 @@ struct EpicLibrary: Sendable, Identifiable {
         try Task.checkCancellation()
         guard process.terminationStatus == 0 else {
             switch args.first {
+            case "verify": throw SetupError(localized("Couldn’t verify game files. Check your connection and try again."))
             case "launch": throw SetupError(localized("Epic couldn’t start the game. Check for an update or reconnect your account in Epic Library."))
             case "-y", "install": throw SetupError(localized("Download stopped. Check free space and your connection, then choose Install again to resume."))
             default: throw SetupError(localized("Epic couldn’t connect. Check your internet connection or sign in again."))

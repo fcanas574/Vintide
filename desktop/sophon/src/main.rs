@@ -244,6 +244,38 @@ fn valid(file: &Path, a: &Asset) -> Result<bool> {
     std::io::copy(&mut File::open(file)?, &mut hash)?;
     Ok(format!("{:x}", hash.finalize()) == a.hash)
 }
+// Verification is read-only, including when a whole directory is missing.
+fn verify_all(root: &Path, jobs: &[(String, Asset)]) -> Result<usize> {
+    ensure!(root.symlink_metadata()?.is_dir(), "invalid game directory");
+    let total: u64 = jobs.iter().map(|(_, a)| a.size).sum();
+    let mut checked = 0;
+    let mut changed = 0;
+    for (_, a) in jobs {
+        ensure!(safe_path(&a.name), "invalid file name");
+        let path = root.join(&a.name);
+        let intact = match path.canonicalize() {
+            Ok(real) => {
+                ensure!(
+                    real == path && real.symlink_metadata()?.is_file(),
+                    "unexpected path"
+                );
+                valid(&path, a)?
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+            Err(e) => return Err(e.into()),
+        };
+        if !intact {
+            changed += 1;
+        }
+        checked += a.size;
+        eprintln!(
+            "Progress: {:.2}%",
+            100.0 * checked as f64 / total.max(1) as f64
+        );
+    }
+    Ok(changed)
+}
+
 fn install(http: &Client, root: &Path, jobs: &[(String, Asset)]) -> Result<()> {
     directory(root)?;
     let total = jobs
@@ -391,12 +423,17 @@ fn main() -> Result<()> {
             "{}",
             json!({"manifest":{"disk_size":disk,"download_size":network}})
         ),
+        Some("verify") => {
+            let dir = PathBuf::from(std::env::args_os().nth(2).context("missing directory")?);
+            let jobs = plan(&http, &packages)?;
+            println!("{}", verify_all(&dir, &jobs)?);
+        }
         Some("install") => {
             let dir = PathBuf::from(std::env::args_os().nth(2).context("missing directory")?);
             let jobs = plan(&http, &packages)?;
             install(&http, &dir, &jobs)?;
         }
-        _ => bail!("expected info or install"),
+        _ => bail!("expected info, verify or install"),
     }
     Ok(())
 }
@@ -404,6 +441,36 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn full_verification() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("vintide-verify-{}", std::process::id()));
+        fs::create_dir(&root)?;
+        let root = root.canonicalize()?;
+        let jobs = ["app.exe", "audio/voice"].map(|name| {
+            (
+                String::new(),
+                Asset {
+                    name: name.into(),
+                    size: 3,
+                    hash: digest(b"abc"),
+                    ..Default::default()
+                },
+            )
+        });
+        fs::write(root.join("app.exe"), b"xyz")?;
+        assert_eq!(verify_all(&root, &jobs)?, 2);
+        assert!(!root.join("audio").exists());
+        assert_eq!(fs::read(root.join("app.exe"))?, b"xyz");
+        fs::write(root.join("app.exe"), b"abc")?;
+        fs::create_dir(root.join("audio"))?;
+        fs::write(root.join("audio/voice"), b"abc")?;
+        assert_eq!(verify_all(&root, &jobs)?, 0);
+        fs::remove_file(root.join("audio/voice"))?;
+        std::os::unix::fs::symlink(root.join("app.exe"), root.join("audio/voice"))?;
+        assert!(verify_all(&root, &jobs).is_err());
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
     #[test]
     fn startup_files() -> Result<()> {
         let root = std::env::temp_dir().join(format!("vintide-check-{}", std::process::id()));

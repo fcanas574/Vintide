@@ -374,3 +374,8 @@
 "Game driver failed to load" = "遊戲驅動程式載入失敗";
 "Choose Update to check and repair the game files." = "選擇「更新」以檢查並修復遊戲檔案。";
 "Play checks the game files and installs missing Visual C++ components." = "按下「開始遊戲」會檢查遊戲檔案並安裝缺少的 Visual C++ 元件。";
+"Verify game files" = "驗證遊戲檔案";
+"All game files match the latest version." = "所有遊戲檔案均與最新版本相符。";
+"Missing, changed or outdated files: %@" = "遺失、已變更或過時的檔案：%@";
+"Repair and update" = "修復並更新";
+"Couldn’t verify game files. Check your connection and try again." = "無法驗證遊戲檔案。請檢查網路連線後再試一次。";

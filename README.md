@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.2-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.3-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -148,6 +148,11 @@ audio from HoYoverse. The Rust helper checks manifests, chunks and files.
 in that space. This works with existing installations. Follow any Microsoft
 setup prompts. If the file check fails, use **Update** to repair or update
 the game. Verified files are reused.
+
+**Verify game files** checks the installed game and English audio against
+HoYoverse’s latest manifests without modifying them. It needs an internet
+connection and can take several minutes. If any files differ, **Repair and
+update** opens the download review. An older version can also cause differences.
 
 If startup fails, the alert includes the exit code, engine, graphics layer
 and macOS version. Exit code 5 alone does not identify a driver failure.

@@ -10,6 +10,7 @@ import WebKit
     @Published var task: Task<Void, Never>?
     @Published var status = ""
     @Published var progress = EpicLibrary.Transfer()
+    @Published private(set) var filesToRepair: Int?
     @Published var failure: String?
     @Published var downloading: String?
     @Published private(set) var stopping = false
@@ -17,6 +18,7 @@ import WebKit
 
     func open(_ library: EpicLibrary) {
         if profile != library.profile {
+            filesToRepair = nil
             profile = library.profile
             games = []
             installed = [:]
@@ -36,6 +38,7 @@ import WebKit
     func work(_ library: EpicLibrary, _ message: String, action: @escaping @MainActor () async throws -> Void) {
         guard task == nil else { return }
         failure = nil
+        filesToRepair = nil
         progress = EpicLibrary.Transfer()
         status = message
         task = Task {
@@ -79,6 +82,20 @@ import WebKit
         status = localized("Canceling download…")
         progress = EpicLibrary.Transfer()
         task.cancel()
+    }
+
+    func verify(_ library: EpicLibrary) {
+        work(library, localized("Checking %@…", EpicLibrary.genshinTitle)) {
+            let count = try await library.verifyGenshin { [weak self] value in
+                await self?.showVerification(value)
+            }
+            try Task.checkCancellation()
+            self.filesToRepair = count
+        }
+    }
+
+    private func showVerification(_ value: EpicLibrary.Transfer) {
+        progress = value
     }
 
     func install(_ game: EpicLibrary.Game, in library: EpicLibrary) {
@@ -171,6 +188,20 @@ struct EpicLibraryView: View {
                                     .buttonStyle(.borderedProminent)
                             }
                         }.disabled(session.task != nil)
+                        if library.hasDirectDownload && !resume {
+                            Button { session.verify(library) } label: {
+                                Label("Verify game files", systemImage: "checkmark.shield")
+                            }.buttonStyle(.bordered).disabled(session.task != nil)
+                            if let count = session.filesToRepair {
+                                if count == 0 {
+                                    Label("All game files match the latest version.", systemImage: "checkmark.circle")
+                                        .foregroundStyle(.green)
+                                } else {
+                                    Text(localized("Missing, changed or outdated files: %@", String(count)))
+                                    Button("Repair and update") { proposed = game }.buttonStyle(.borderedProminent)
+                                }
+                            }
+                        }
                         Text("Play checks the game files and installs missing Visual C++ components.")
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         Label("Sign in to HoYoverse in the game. Use the same account and server to keep your progress. No Epic sign-in is needed.", systemImage: "person.crop.circle")
@@ -235,7 +266,7 @@ struct EpicLibraryView: View {
         }
         .sheet(item: $proposed) { game in
             EpicInstallReview(library: library, game: game, resume: library.canResume(game.id),
-                              update: session.installed[game.id].map { game.id != EpicLibrary.genshinID || $0.file.lastPathComponent == "GenshinImpact.exe" } ?? false) {
+                              update: game.id == EpicLibrary.genshinID ? library.hasDirectDownload : session.installed[game.id] != nil) {
                 proposed = nil
                 session.install(game, in: library)
             }

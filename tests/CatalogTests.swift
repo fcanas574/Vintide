@@ -265,9 +265,9 @@ struct CatalogTests {
         let name = "VintideTests." + UUID().uuidString
         let defaults = UserDefaults(suiteName: name)!
         defer { defaults.removePersistentDomain(forName: name) }
-        let hotfix = AppRelease(tag_name: "v0.8.2", draft: false, prerelease: false)
-        let upgrade = try hotfix.newerVersion(than: "0.8.1")
-        precondition(upgrade == "0.8.2")
+        let hotfix = AppRelease(tag_name: "v0.8.3", draft: false, prerelease: false)
+        let upgrade = try hotfix.newerVersion(than: "0.8.2")
+        precondition(upgrade == "0.8.3")
         let newer = AppRelease(tag_name: "v0.10.0", draft: false, prerelease: false)
         let same = try newer.newerVersion(than: "0.10.0")
         let older = try newer.newerVersion(than: "1.0.0")
@@ -353,7 +353,7 @@ struct CatalogTests {
         let script = #"""
         #!/bin/sh
         set -eu
-        if test "$1" = install || test "$1" = check-startup || test "$2" = --json; then
+        if test "$1" = verify || test "$1" = install || test "$1" = check-startup || test "$2" = --json; then
             test -z "${LEGENDARY_CONFIG_PATH:-}"
         else
             test . -ef "$LEGENDARY_CONFIG_PATH"
@@ -369,6 +369,10 @@ struct CatalogTests {
             echo '[{"app_name":"Game-123","app_title":"My Game"}]' ;;
           "info --json")
             echo '{"manifest":{"disk_size":150000000000,"download_size":140000000000}}' ;;
+          "verify "*/"Vintide Genshin")
+            test "$3" = --json
+            echo 'Progress: 100.00%' >&2
+            echo 2 ;;
           "check-startup "*/"Vintide Genshin")
             test -f "$2/GenshinImpact.exe"
             test ! -f fail-check ;;
@@ -447,6 +451,8 @@ struct CatalogTests {
         precondition(solo.installed()[0].file.path.hasPrefix(solo.prefix.path + "/drive_c/"))
         let exe = solo.installed()[0].file
         try await solo.checkGenshin(exe)
+        let differences = try await solo.verifyGenshin { value in precondition(value.percent == 100) }
+        precondition(differences == 2 && solo.installed().count == 1)
         try Data().write(to: soloDir.appending(path: "fail-check"))
         do {
             try await solo.checkGenshin(exe)

@@ -374,3 +374,8 @@
 "Game driver failed to load" = "Échec du chargement du pilote du jeu";
 "Choose Update to check and repair the game files." = "Choisissez Mettre à jour pour vérifier et réparer les fichiers du jeu.";
 "Play checks the game files and installs missing Visual C++ components." = "Jouer vérifie les fichiers du jeu et installe les composants Visual C++ manquants.";
+"Verify game files" = "Vérifier les fichiers du jeu";
+"All game files match the latest version." = "Tous les fichiers du jeu correspondent à la dernière version.";
+"Missing, changed or outdated files: %@" = "Fichiers manquants, modifiés ou obsolètes : %@";
+"Repair and update" = "Réparer et mettre à jour";
+"Couldn’t verify game files. Check your connection and try again." = "Impossible de vérifier les fichiers du jeu. Vérifiez votre connexion et réessayez.";
