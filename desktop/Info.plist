@@ -40,9 +40,20 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
-    <string>21</string>
+    <string>22</string>
+    <key>SUPublicEDKey</key>
+    <string>J9YEP/C5rCzu4GyJ0MD+55zJY+XfzG06gVTJjcwLg3M=</string>
+    <key>SUFeedURL</key>
+    <string>https://github.com/fcanas574/Vintide/releases/latest/download/appcast.xml</string>
+    <key>SUEnableAutomaticChecks</key><false/>
+    <key>SUAllowsAutomaticUpdates</key><true/>
+    <key>SUAutomaticallyUpdate</key><true/>
+    <key>SUVerifyUpdateBeforeExtraction</key><true/>
+    <key>SURequireSignedFeed</key><true/>
+    <key>SURequireFeedBundleIdentifier</key><true/>
+    <key>SUSendsSystemProfile</key><false/>
     <key>CFBundleShortVersionString</key>
-    <string>0.8.0</string>
+    <string>0.8.1</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
 </dict>

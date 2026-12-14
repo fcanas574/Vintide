@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct AppSettings: View {
+    @EnvironmentObject private var installer: SignedUpdater
+    @AppStorage(SignedUpdater.downloadKey) private var autoDownload = true
     @ObservedObject var updates: AppUpdates
     @Binding var automatic: Bool
     @Binding var language: String
@@ -17,13 +19,19 @@ struct AppSettings: View {
             }
             Section("App updates") {
                 Toggle("Automatically check for updates", isOn: $automatic)
-                Text("Check GitHub once a day. You choose when to download and install updates.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if SignedUpdater.supported {
+                    Toggle("Download updates automatically", isOn: $autoDownload)
+                    Text("Downloaded updates install when you quit Vintide.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Check GitHub once a day. You choose when to download and install updates.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 HStack {
                     Text(verbatim: "Vintide " + AppRelease.current).foregroundStyle(.secondary)
                     Spacer()
                     Button("Check now") { Task { await updates.check() } }
-                        .disabled(updates.status == .checking)
+                        .disabled(updates.status == .checking || installer.stage == .downloading || installer.stage == .ready)
                 }
                 switch updates.status {
                 case .idle: EmptyView()
@@ -35,17 +43,38 @@ struct AppSettings: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 480, height: 360)
+        .frame(width: 530, height: 440)
     }
 }
 
 struct ReleaseLink: View {
     @Environment(\.locale) private var locale
+    @EnvironmentObject private var installer: SignedUpdater
     let version: String
     var body: some View {
         HStack {
-            Text(localized("Vintide %@ is available.", version)).fontWeight(.medium)
-            Spacer()
+            switch installer.stage {
+            case .ready:
+                Text(localized("Vintide %@ will install on quit.", installer.version ?? version))
+                Spacer()
+                Button("Restart now") { installer.restartNow() }.disabled(installer.busy)
+            case .downloading:
+                ProgressView().controlSize(.small)
+                Text(localized("Downloading %@…", "Vintide " + version))
+                Spacer()
+            case .idle, .failed:
+                if installer.stage == .failed {
+                    Text("Update failed.")
+                    Spacer()
+                    Button("Try again") { installer.download(version) }
+                } else {
+                    Text(localized("Vintide %@ is available.", version)).fontWeight(.medium)
+                    Spacer()
+                    if SignedUpdater.supported {
+                        Button("Download update") { installer.download(version) }
+                    }
+                }
+            }
             Link("View release", destination: URL(string: "https://github.com/fcanas574/Vintide/releases/tag/v" + version)!)
         }
     }

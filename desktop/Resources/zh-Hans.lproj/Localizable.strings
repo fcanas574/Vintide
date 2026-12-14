@@ -364,3 +364,9 @@
 "Download size unavailable. Try again later." = "无法获取下载大小。请稍后重试。";
 "Create space" = "创建空间";
 "Sign in to HoYoverse in the game. Use the same account and server to keep your progress. No Epic sign-in is needed." = "在游戏内登录 HoYoverse。使用原来的账号和服务器即可保留进度。无需登录 Epic。";
+"Download updates automatically" = "自动下载更新";
+"Downloaded updates install when you quit Vintide." = "退出 Vintide 时会安装已下载的更新。";
+"Vintide %@ will install on quit." = "退出时将安装 Vintide %@。";
+"Restart now" = "立即重启";
+"Update failed." = "更新失败。";
+"Download update" = "下载更新";

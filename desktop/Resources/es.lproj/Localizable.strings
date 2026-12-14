@@ -364,3 +364,9 @@
 "Download size unavailable. Try again later." = "No se pudo obtener el tamaño de la descarga. Inténtalo más tarde.";
 "Create space" = "Crear espacio";
 "Sign in to HoYoverse in the game. Use the same account and server to keep your progress. No Epic sign-in is needed." = "Inicia sesión en HoYoverse dentro del juego. Usa la misma cuenta y el mismo servidor para conservar tu progreso. No necesitas iniciar sesión en Epic.";
+"Download updates automatically" = "Descargar actualizaciones automáticamente";
+"Downloaded updates install when you quit Vintide." = "Las actualizaciones descargadas se instalan al salir de Vintide.";
+"Vintide %@ will install on quit." = "Vintide %@ se instalará al salir.";
+"Restart now" = "Reiniciar ahora";
+"Update failed." = "Falló la actualización.";
+"Download update" = "Descargar actualización";

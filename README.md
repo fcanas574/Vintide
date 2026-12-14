@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.0-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.1-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -50,8 +50,14 @@ macOS controls the language of system menus and dialogs.
 Automatic update checks are on by default. While Vintide is open, it checks
 the latest stable GitHub release once a day. Switch this off in Settings
 to check only when you click **Check now**. The request includes the app
-version and does not include your library or account details. **View release**
-opens GitHub so you can review the changes and choose whether to download.
+version and does not include your library or account details.
+
+On Apple silicon, both daily checks and **Check now** download new versions
+by default. Sparkle verifies the signed feed and archive. Quit Vintide to
+install the update or choose **Restart now** once your games and downloads
+finish. Turn off **Download updates automatically** to decide per version.
+Use **View release** for manual installation if macOS blocks replacement.
+Users on 0.8.0 or earlier need to install 0.8.1 or later manually once.
 
 ### Space settings
 

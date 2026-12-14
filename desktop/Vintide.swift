@@ -55,6 +55,8 @@ private func execute(_ args: [String], wine: String) async throws -> String {
 struct Vintide: App {
     @NSApplicationDelegateAdaptor(MouseMonitor.self) private var mouseMonitor
 
+    @StateObject private var installer = SignedUpdater()
+    @AppStorage(SignedUpdater.downloadKey) private var autoDownload = true
     @StateObject private var updates = AppUpdates()
     @AppStorage(AppUpdates.automaticKey) private var automatic = true
     @AppStorage(AppLanguage.key) private var language = ""
@@ -70,7 +72,15 @@ struct Vintide: App {
                         }.padding(12).floatingBar().padding(.horizontal)
                     }
                 }
+                .environmentObject(installer)
                 .environment(\.locale, AppLanguage.locale(language))
+                .onChange(of: installer.stage) { if $0 == .ready { updates.dismissed = false } }
+                .onChange(of: updates.status) { status in
+                    if case .available(let version) = status, autoDownload { installer.download(version) }
+                }
+                .onChange(of: autoDownload) { enabled in
+                    if enabled, case .available(let version) = updates.status { installer.download(version) }
+                }
                 .task(id: automatic) {
                     if automatic { await updates.monitor() }
                 }
@@ -81,6 +91,7 @@ struct Vintide: App {
 
         Settings {
             AppSettings(updates: updates, automatic: $automatic, language: $language)
+                .environmentObject(installer)
                 .environment(\.locale, AppLanguage.locale(language))
                 .tint(.teal)
         }
@@ -88,6 +99,10 @@ struct Vintide: App {
 }
 
 struct Library: View {
+    @EnvironmentObject private var updater: SignedUpdater
+    private var working: Bool {
+        activity != nil || running > 0 || setupTask != nil || epicSession.task != nil || genshinSession.task != nil
+    }
     @Environment(\.locale) private var locale
     @AppStorage("winePath") private var wine = ""
     @State private var bottles: [String] = []
@@ -225,6 +240,7 @@ struct Library: View {
                 }.padding(.horizontal, 16).padding(.vertical, 10).floatingBar().padding(12)
             }
         }
+        .onChange(of: working) { updater.busy = $0 }
         .task {
             defer { initialCheckFinished = true }
             await reload()
