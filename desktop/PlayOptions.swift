@@ -57,6 +57,9 @@ struct PlayOptions: View {
                     Text("No matched listing. Try a store search.").foregroundStyle(.secondary)
                 }
             }.font(.callout.weight(.medium))
+            if product?.needsDX12 == true || DirectX12.requires(game.name, steamID: id) {
+                Label(DirectX12.advice, systemImage: "display").fixedSize(horizontal: false, vertical: true)
+            }
             if let platforms = product?.platforms {
                 if platforms.mac {
                     Link("Steam lists a Mac version. Get Steam for Mac ↗",

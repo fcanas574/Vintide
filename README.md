@@ -88,6 +88,13 @@ through DuckDuckGo in your browser.
 
 ### Choose graphics for a space
 
+When Steam lists DirectX 12 as the Windows minimum, Vintide suggests Sikarugir
+with D3DMetal on supported Macs. Vintide remembers positive matches by Steam ID
+for 30 days after a store lookup. Hogwarts Legacy is also recognized offline
+by Steam ID or title, including in Epic Library. Starting a game through
+Vintide can prompt you to review graphics. Starting it inside Steam skips this
+check. Your existing space settings stay unchanged until you apply a change.
+
 With **Sikarugir** selected, open a space and click **Graphics**. Choose a
 layer and click **Apply** or **Download & Apply**. Fully quit the game and
 its launcher, then reopen them through Vintide. Games in a space share its graphics settings. Other spaces keep their choices.

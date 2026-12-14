@@ -58,9 +58,12 @@ struct SetupPlan {
     }()
 
     static func suggested(for launcher: Launcher?, details: Compatibility.Details?,
-                          chip: String = chip, engines: [Engine] = Engine.available,
+                          needsDX12: Bool = false, chip: String = chip, engines: [Engine] = Engine.available,
                           layers: [GraphicsLayer] = GraphicsLayer.allCases.filter(\.available)) -> SetupPlan? {
         guard let first = engines.first else { return nil }
+        if needsDX12 && engines.contains(.sikarugir) && layers.contains(.d3dMetal) {
+            return SetupPlan(engine: .sikarugir, graphics: .d3dMetal)
+        }
         if launcher == .epic && engines.contains(.stable) && (first == .stable || !layers.contains(.dxmt)) {
             return SetupPlan(engine: .wineDXVK, graphics: .dxvk)
         }

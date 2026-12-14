@@ -27,6 +27,12 @@ struct Welcome: View {
     @State private var plan = SetupPlan(engine: .stable, graphics: .standard)
     @State private var customized = false
     @State private var advanced = false
+    private var needsDX12: Bool {
+        if let game {
+            return product?.needsDX12 == true || DirectX12.requires(game.name, steamID: details?.game.steamID ?? game.steamID)
+        }
+        return file.map { DirectX12.requires($0.deletingPathExtension().lastPathComponent) } ?? false
+    }
     private var existing: Bool { launcher.map { spaces.contains($0.rawValue) } ?? false }
 
     var body: some View {
@@ -86,6 +92,7 @@ struct Welcome: View {
                 let info = try? await GameStores.steamProduct(id)
                 guard !Task.isCancelled else { return }
                 product = info
+                if !customized { recommend() }
             }
             checking = false
         }
@@ -217,6 +224,9 @@ struct Welcome: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     evidence
+                    if needsDX12 {
+                        Label(DirectX12.advice, systemImage: "display").fixedSize(horizontal: false, vertical: true)
+                    }
                     if Engine.available.isEmpty {
                         Text("These downloads require Rosetta. Choose a compatible local engine or browse first.")
                     } else if existing {
@@ -234,7 +244,7 @@ struct Welcome: View {
                                 Text("Use Epic Library in Vintide to install games.")
                             } else if file != nil {
                                 Text("We’ll check for nearby dependencies before opening your file in a new space.")
-                            } else {
+                            } else if !needsDX12 {
                                 Text(game == nil ? localized("A starting point for Windows games. You can change these settings in the Steam space.") :
                                     localized("We prioritize playable Wine reports for your chip when available. Results vary by game."))
                             }
@@ -244,7 +254,7 @@ struct Welcome: View {
                                     plan.engine = value
                                     if value == .wineDXVK { plan.graphics = .dxvk }
                                     else if value == .stable { plan.graphics = .standard }
-                                    else { plan.graphics = SetupPlan.suggested(for: launcher, details: details)?.graphics ?? .standard }
+                                    else { plan.graphics = SetupPlan.suggested(for: launcher, details: details, needsDX12: needsDX12)?.graphics ?? .standard }
                                 })) {
                                     ForEach(Engine.options(for: launcher?.rawValue)) { Text($0.rawValue).tag($0) }
                                 }
@@ -286,7 +296,7 @@ struct Welcome: View {
     }
 
     private func recommend() {
-        if let suggestion = SetupPlan.suggested(for: launcher, details: details) { plan = suggestion }
+        if let suggestion = SetupPlan.suggested(for: launcher, details: details, needsDX12: needsDX12) { plan = suggestion }
     }
 
     private func select(_ item: Launcher) {

@@ -253,6 +253,9 @@ struct EpicInstallReview: View {
                     }
                 }.monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
             }
+            if DirectX12.requires(game.title) {
+                Label(DirectX12.advice, systemImage: "display").fixedSize(horizontal: false, vertical: true)
+            }
             if insufficient {
                 Text("Free up space before installing this game.").foregroundStyle(.orange)
             } else if !checking && (resume || update) {

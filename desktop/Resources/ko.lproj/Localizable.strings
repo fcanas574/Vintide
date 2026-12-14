@@ -348,3 +348,7 @@
 "Hidden achievement" = "숨겨진 업적";
 "Show my progress" = "내 진행 상황 보기";
 "Unlocked" = "달성함";
+"This game requires DirectX 12. Use Sikarugir with D3DMetal in Graphics." = "이 게임에는 DirectX 12가 필요합니다. Sikarugir를 사용하고 그래픽에서 D3DMetal을 선택하세요.";
+"This game requires DirectX 12. D3DMetal is unavailable on this Mac." = "이 게임에는 DirectX 12가 필요합니다. 이 Mac에서는 D3DMetal을 사용할 수 없습니다.";
+"Play anyway" = "그래도 플레이";
+"DirectX 12" = "DirectX 12";

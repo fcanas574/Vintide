@@ -2,6 +2,7 @@ import SwiftUI
 
 struct GraphicsTarget: Identifiable {
     let space: String
+    var suggested: GraphicsLayer? = nil
     var id: String { space }
 }
 
@@ -16,10 +17,10 @@ struct GraphicsPicker: View {
     @State private var status = localized("Preparing graphics…")
     @State private var failure: String?
 
-    init(space: String, saved: @escaping () -> Void) {
+    init(space: String, suggested: GraphicsLayer? = nil, saved: @escaping () -> Void) {
         self.space = space
         self.saved = saved
-        _selection = State(initialValue: GraphicsStore.selected(space))
+        _selection = State(initialValue: suggested ?? GraphicsStore.selected(space))
     }
 
     private func size(_ layer: GraphicsLayer) -> String {

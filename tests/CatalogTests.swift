@@ -14,6 +14,7 @@ struct CatalogTests {
         try checkEpicAchievements()
         try checkCompatibility()
         try checkStores()
+        try checkDX12()
         try await checkMouseRecovery()
         func engines(_ major: Int, _ minor: Int = 0) -> [Engine] {
             Engine.choices(on: .init(majorVersion: major, minorVersion: minor, patchVersion: 0), appleSilicon: true)
@@ -178,6 +179,36 @@ struct CatalogTests {
         precondition(result.filtered(chip: "M4 Max", method: "Native", layer: "").count == 1)
         precondition(result.filtered(chip: "M4 Max", method: "", layer: "DXMT").isEmpty)
         precondition(result.reviews.last?.layer == nil && result.reviews.last?.fps == nil)
+    }
+
+    static func checkDX12() throws {
+        func product(_ requirements: String) throws -> GameStores.SteamProduct.Product {
+            try JSONDecoder().decode(GameStores.SteamProduct.Product.self,
+                from: Data("{\"pc_requirements\":\(requirements)}".utf8))
+        }
+        let dx12 = try product(#"{"minimum":"<li><strong>DirectX:</strong> Version 12<br></li>"}"#)
+        let dx11 = try product(#"{"minimum":"DirectX: Version 11","recommended":"DirectX: Version 12"}"#)
+        let optional = try product(#"{"minimum":"DirectX: Version 12 or 11"}"#)
+        let empty = try product("[]")
+        precondition(dx12.needsDX12 && !dx11.needsDX12 && !optional.needsDX12 && !empty.needsDX12)
+        precondition(DirectX12.requires("Hogwarts Legacy™") && DirectX12.requires("HogwartsLegacy"))
+        precondition(DirectX12.requires("Localized title", steamID: 990080))
+        precondition(!DirectX12.requires("Hogwarts Legacy Soundtrack"))
+        let name = "VintideTests." + UUID().uuidString
+        let prefs = UserDefaults(suiteName: name)!
+        defer { prefs.removePersistentDomain(forName: name) }
+        DirectX12.remember(true, id: 42, defaults: prefs)
+        precondition(DirectX12.requires("Game", steamID: 42, defaults: prefs))
+        DirectX12.remember(false, id: 42, defaults: prefs)
+        precondition(!DirectX12.requires("Game", steamID: 42, defaults: prefs))
+        for store: Launcher? in [.steam, .epic, nil] {
+            let plan = SetupPlan.suggested(for: store, details: nil, needsDX12: true,
+                engines: [.sikarugir, .stable], layers: [.dxmt, .d3dMetal])
+            precondition(plan?.engine == .sikarugir && plan?.graphics == .d3dMetal)
+        }
+        let unavailable = SetupPlan.suggested(for: .steam, details: nil, needsDX12: true,
+            engines: [.sikarugir], layers: [.dxmt])
+        precondition(unavailable?.graphics != .d3dMetal)
     }
 
     static func checkStores() throws {

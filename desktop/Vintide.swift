@@ -134,6 +134,7 @@ struct Library: View {
     @State private var scanning = false
     @State private var revision = 0
     @State private var engineReady = false
+    @State private var graphicsWarning: (space: String, play: () -> Void)?
     @State private var graphicsTarget: GraphicsTarget?
     @State private var initialCheckFinished = false
 
@@ -288,8 +289,20 @@ struct Library: View {
             }
         }
         .sheet(item: $graphicsTarget) { target in
-            GraphicsPicker(space: target.space) { revision += 1 }
+            GraphicsPicker(space: target.space, suggested: target.suggested) { revision += 1 }
         }
+        .alert("DirectX 12", isPresented: Binding(get: { graphicsWarning != nil },
+            set: { if !$0 { graphicsWarning = nil } }), presenting: graphicsWarning) { warning in
+            if DirectX12.supported {
+                if path(for: warning.space) == Engine.sikarugir.path {
+                    Button("Graphics") { graphicsTarget = GraphicsTarget(space: warning.space, suggested: .d3dMetal) }
+                } else {
+                    Button("Engine") { showSetup(space: warning.space) }.disabled(running > 0)
+                }
+            }
+            Button("Play anyway", action: warning.play)
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text(DirectX12.advice) }
         .alert("Uninstall game?", isPresented: Binding(get: { gameRemoval != nil },
             set: { if !$0 { gameRemoval = nil } }), presenting: gameRemoval) { game in
             Button("Cancel", role: .cancel) {}
@@ -929,6 +942,17 @@ struct Library: View {
     }
 
     private func runApp(_ request: LaunchRequest, with installers: [NearbyInstaller], game: LibraryApp? = nil) {
+        let title = game?.title ?? request.app.deletingPathExtension().lastPathComponent
+        let steamID = game?.launcher == .steam ? game?.arguments.last.flatMap { UInt32($0) } : nil
+        if DirectX12.requires(title, steamID: steamID),
+           path(for: request.space) != Engine.sikarugir.path || GraphicsStore.selected(request.space) != .d3dMetal {
+            graphicsWarning = (request.space, { startApp(request, with: installers, game: game) })
+            return
+        }
+        startApp(request, with: installers, game: game)
+    }
+
+    private func startApp(_ request: LaunchRequest, with installers: [NearbyInstaller], game: LibraryApp?) {
         let bottle = request.space
         let wine = path(for: bottle)
         running += 1

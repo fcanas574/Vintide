@@ -21,6 +21,25 @@ struct GameStores: Sendable {
                 let mac: Bool
                 let windows: Bool
             }
+            // Steam sometimes returns an empty array instead of an object.
+            struct Requirements: Decodable {
+                let minimum: String?
+                enum Key: CodingKey { case minimum }
+                init(from decoder: Decoder) throws {
+                    let fields = try? decoder.container(keyedBy: Key.self)
+                    minimum = try? fields?.decode(String.self, forKey: .minimum)
+                }
+            }
+            let pc_requirements: Requirements?
+            var needsDX12: Bool {
+                guard let html = pc_requirements?.minimum else { return false }
+                let rows = html.replacingOccurrences(of: #"(?i)<(?:br\b[^>]*|/li)>"#, with: "\n", options: .regularExpression)
+                    .replacingOccurrences(of: "<[^>]*>", with: " ", options: .regularExpression)
+                    .replacingOccurrences(of: "&nbsp;", with: " ")
+                return rows.split(whereSeparator: \.isNewline).contains {
+                    $0.range(of: #"(?i)^\s*DirectX\s*:\s*(?:Version\s*)?12(?:\.0)?\s*$"#, options: .regularExpression) != nil
+                }
+            }
             let platforms: Platforms?
             let drm_notice: String?
             let website: String?
@@ -75,9 +94,12 @@ struct GameStores: Sendable {
 
     static func steamProduct(_ id: UInt32) async throws -> SteamProduct.Product? {
         let url = Compatibility.url("https://store.steampowered.com/api/appdetails",
-                                    ["appids": String(id), "filters": "basic,platforms", "l": "english"])
+                                    ["appids": String(id), "filters": "basic,platforms,pc_requirements", "l": "english"])
         let response: [String: SteamProduct] = try await request(url)
         guard let entry = response[String(id)], entry.success else { return nil }
+        if let product = entry.data, product.pc_requirements?.minimum != nil {
+            DirectX12.remember(product.needsDX12, id: id)
+        }
         return entry.data
     }
 
@@ -92,5 +114,32 @@ struct GameStores: Sendable {
         """
         return try await request(Compatibility.url("https://query.wikidata.org/sparql",
                                                     ["format": "json", "query": query]))
+    }
+}
+
+// Reuse explicit minimum requirements from store lookups. Launching a game
+// never has to contact Steam or wait for a store response.
+enum DirectX12 {
+    static func remember(_ required: Bool, id: UInt32, defaults: UserDefaults = .standard) {
+        let key = "dx12.minimum.\(id)"
+        if required { defaults.set(Date(), forKey: key) }
+        else { defaults.removeObject(forKey: key) }
+    }
+
+    static func requires(_ title: String, steamID: UInt32? = nil, defaults: UserDefaults = .standard) -> Bool {
+        if let id = steamID {
+            if id == 990080 { return true }
+            guard let date = defaults.object(forKey: "dx12.minimum.\(id)") as? Date else { return false }
+            return Date().timeIntervalSince(date) < 30 * 86400
+        }
+        // Epic and standalone copies may have no Steam ID.
+        let name = title.lowercased().filter { $0.isLetter || $0.isNumber }
+        return ["hogwartslegacy", "hogwartslegacydigitaldeluxeedition", "hogwartslegacydeluxeedition"].contains(name)
+    }
+
+    static var supported: Bool { GraphicsLayer.d3dMetal.available && Engine.available.contains(.sikarugir) }
+    static var advice: String {
+        supported ? localized("This game requires DirectX 12. Use Sikarugir with D3DMetal in Graphics.")
+                  : localized("This game requires DirectX 12. D3DMetal is unavailable on this Mac.")
     }
 }
