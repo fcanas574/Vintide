@@ -11,7 +11,7 @@ ROOT = Path(__file__).parent / "Resources"
 LOCALES = ("es", "fr", "it", "zh-Hans", "zh-Hant", "ja", "de", "pt-BR", "ko")
 ENTRY = re.compile(r'^\s*"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)";\s*$', re.M)
 FORMAT = re.compile(r"%(?:[0-9]+\$)?(?:@|d|ld|lld|f|s)")
-UI_CALL = re.compile(r'\b(?:localized|LocalizedStringKey|Text|TextField|Button|Label|Link|Picker|DisclosureGroup|Menu|Section|alert|confirmationDialog|help|accessibilityLabel|navigationTitle|ProgressView)\s*\(\s*"((?:[^"\\]|\\.)*)"')
+UI_CALL = re.compile(r'\b(?:localized|LocalizedStringKey|Text|TextField|Button|Label|Link|Toggle|Picker|DisclosureGroup|Menu|Section|alert|confirmationDialog|help|accessibilityLabel|navigationTitle|ProgressView)\s*\(\s*"((?:[^"\\]|\\.)*)"')
 
 
 def read_table(locale):

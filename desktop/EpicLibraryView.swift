@@ -77,6 +77,7 @@ import WebKit
 }
 
 struct EpicLibraryView: View {
+    @Environment(\.locale) private var locale
     let library: EpicLibrary
     @ObservedObject var session: EpicSession
     let play: (LibraryApp) -> Void
@@ -205,6 +206,7 @@ struct EpicLibraryView: View {
 }
 
 struct EpicInstallReview: View {
+    @Environment(\.locale) private var locale
     let library: EpicLibrary
     let game: EpicLibrary.Game
     let resume, update: Bool
@@ -270,6 +272,7 @@ struct EpicInstallReview: View {
 }
 
 private struct EpicGameCard: View {
+    @Environment(\.locale) private var locale
     let game: EpicLibrary.Game
     let installed: LibraryApp?
     let resume, busy: Bool

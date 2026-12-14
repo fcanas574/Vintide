@@ -6,6 +6,7 @@ struct GraphicsTarget: Identifiable {
 }
 
 struct GraphicsPicker: View {
+    @Environment(\.locale) private var locale
     let space: String
     let saved: () -> Void
     @Environment(\.dismiss) private var dismiss

@@ -329,3 +329,15 @@
 "Available space" = "Spazio disponibile";
 "Free up space before installing this game." = "Libera spazio prima di installare questo gioco.";
 "These sizes are for the full game. Existing files can reduce the download." = "Le dimensioni si riferiscono al gioco completo. I file esistenti possono ridurre il download.";
+"Language" = "Lingua";
+"App language" = "Lingua dell’app";
+"Follow macOS" = "Usa la lingua di macOS";
+"App updates" = "Aggiornamenti dell’app";
+"Automatically check for updates" = "Cerca aggiornamenti automaticamente";
+"Check GitHub once a day. You choose when to download and install updates." = "Vintide controlla GitHub una volta al giorno. Scegli tu quando scaricare e installare gli aggiornamenti.";
+"Check now" = "Verifica ora";
+"Checking for updates…" = "Ricerca aggiornamenti…";
+"Couldn’t check for updates. Try again later." = "Impossibile cercare aggiornamenti. Riprova più tardi.";
+"Vintide is up to date." = "Vintide è aggiornato.";
+"Vintide %@ is available." = "Vintide %@ è disponibile.";
+"View release" = "Vedi versione";

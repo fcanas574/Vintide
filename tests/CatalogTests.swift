@@ -7,6 +7,7 @@ struct CatalogTests {
         precondition(InstallerWindow(file: URL(filePath: "VC_redist.x64.exe"))?.title == "Visual C++ (64-bit)")
         precondition(InstallerWindow(file: URL(filePath: "Epic.msi")) == nil)
         precondition(InstallerWindow(file: URL(filePath: "SteamSetup.exe")) == nil)
+        try await checkAppUpdates()
         try await checkSpaceFiles()
         try checkLibrary()
         try await checkEpicLibrary()
@@ -207,6 +208,42 @@ struct CatalogTests {
         precondition(stores.epic == nil && stores.gog == nil)
         let unknown = try decoder.decode(Compatibility.Game.self, from: Data(#"{"source":"igdb","ref":"42","name":"Test"}"#.utf8))
         precondition(unknown.steamID == nil)
+    }
+
+    @MainActor static func checkAppUpdates() async throws {
+        let name = "VintideTests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let newer = AppRelease(tag_name: "v0.10.0", draft: false, prerelease: false)
+        let same = try newer.newerVersion(than: "0.10.0")
+        let older = try newer.newerVersion(than: "1.0.0")
+        precondition(same == nil && older == nil)
+        for release in [AppRelease(tag_name: "v1.0.0", draft: true, prerelease: false),
+                        AppRelease(tag_name: "v1.0.0", draft: false, prerelease: true),
+                        AppRelease(tag_name: "v1.0.0/path", draft: false, prerelease: false)] {
+            do {
+                _ = try release.newerVersion(than: "0.7.0")
+                fatalError("Invalid update")
+            } catch {}
+        }
+        var count = 0
+        let updates = AppUpdates(defaults: defaults, installed: "0.7.0") { count += 1; return newer }
+        defaults.set(false, forKey: AppUpdates.automaticKey)
+        await updates.check(automatic: true)
+        precondition(count == 0)
+        await updates.check()
+        precondition(count == 1 && updates.status == .available("0.10.0"))
+        defaults.set(true, forKey: AppUpdates.automaticKey)
+        let reopened = AppUpdates(defaults: defaults, installed: "0.7.0") { count += 1; return newer }
+        await reopened.check(automatic: true)
+        precondition(count == 1 && reopened.status == .available("0.10.0"))
+        defaults.set(Date(timeIntervalSinceNow: -86500), forKey: "lastAppUpdateCheck")
+        await reopened.check(automatic: true)
+        precondition(count == 2)
+        let offline = AppUpdates(defaults: defaults) { throw URLError(.notConnectedToInternet) }
+        await offline.check()
+        precondition(offline.status == .failed)
+        precondition(AppLanguage.choices.count == 10 && AppLanguage.locale("es").identifier == "es")
     }
 
     static func checkEpicLibrary() async throws {

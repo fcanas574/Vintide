@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.6.3-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.7.0-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -40,6 +40,20 @@ open target/build.noindex/Vintide.app
 2. Review the suggestion or open **Customize**. For Steam and Epic, Vintide favors graphics layers from playable Wine reports on the same chip, then considers other chips. When reports are missing, it starts with DXMT where supported. Local Windows files start with Wine Stable.
 3. Start setup. Vintide verifies the engine and graphics downloads, creates a space and checks both Visual C++ runtimes. Follow any Microsoft prompts. Use **Show installer** to bring a window forward.
 4. For Steam, let the launcher update, then sign in and install your game. For Epic, sign in when **Epic Library** opens. Vintide never buys a game for you. Community reports are estimates.
+
+### App settings
+
+Open **Vintide → Settings…** with **⌘,**. Choose **Follow macOS** or
+select one of the ten included languages. The interface updates immediately.
+macOS controls the language of system menus and dialogs.
+
+Automatic update checks are on by default. While Vintide is open, it checks
+the latest stable GitHub release once a day. Switch this off in Settings
+to check only when you click **Check now**. The request includes the app
+version and does not include your library or account details. **View release**
+opens GitHub so you can review the changes and choose whether to download.
+
+### Space settings
 
 Reopen **Guided setup** from **Discover**. Existing spaces retain their settings.
 Use **Engine** inside a space to change just that space. The gear menu’s

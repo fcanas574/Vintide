@@ -55,17 +55,40 @@ private func execute(_ args: [String], wine: String) async throws -> String {
 struct Vintide: App {
     @NSApplicationDelegateAdaptor(MouseMonitor.self) private var mouseMonitor
 
+    @StateObject private var updates = AppUpdates()
+    @AppStorage(AppUpdates.automaticKey) private var automatic = true
+    @AppStorage(AppLanguage.key) private var language = ""
+
     var body: some Scene {
         Window("Vintide", id: "library") {
             Library()
+                .safeAreaInset(edge: .top) {
+                    if case .available(let version) = updates.status, !updates.dismissed {
+                        HStack(spacing: 16) {
+                            ReleaseLink(version: version)
+                            Button("Later") { updates.dismissed = true }.actionStyle()
+                        }.padding(12).floatingBar().padding(.horizontal)
+                    }
+                }
+                .environment(\.locale, AppLanguage.locale(language))
+                .task(id: automatic) {
+                    if automatic { await updates.monitor() }
+                }
                 .frame(minWidth: 740, minHeight: 470)
                 .tint(.teal)
         }
         .defaultSize(width: 920, height: 600)
+
+        Settings {
+            AppSettings(updates: updates, automatic: $automatic, language: $language)
+                .environment(\.locale, AppLanguage.locale(language))
+                .tint(.teal)
+        }
     }
 }
 
 struct Library: View {
+    @Environment(\.locale) private var locale
     @AppStorage("winePath") private var wine = ""
     @State private var bottles: [String] = []
     private let compatibilityID = "@compatibility"
@@ -129,8 +152,15 @@ struct Library: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 14) {
                     Divider()
-                    Text("Vintide \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
-                        .font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        Text(verbatim: "Vintide " + AppRelease.current)
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        if #available(macOS 14, *) {
+                            SettingsLink { Image(systemName: "slider.horizontal.3") }
+                                .buttonStyle(.plain).help("Settings").accessibilityLabel("Settings")
+                        }
+                    }
                     newBottle.keyboardShortcut("n")
                     Menu {
                         Button("Guided setup…") { welcome() }

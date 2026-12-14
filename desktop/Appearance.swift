@@ -22,6 +22,7 @@ extension View {
 }
 
 struct LauncherTile: View {
+    @Environment(\.locale) private var locale
     let item: Launcher
     let existing: Bool
     let installed: Bool
@@ -76,6 +77,7 @@ struct LauncherTile: View {
 }
 
 struct TransferProgress: View {
+    @Environment(\.locale) private var locale
     let title: String
     let task: URLSessionTask
 
@@ -133,6 +135,7 @@ struct RecoverySheet: View {
 }
 
 struct DependencySheet: View {
+    @Environment(\.locale) private var locale
     let request: LaunchRequest
     let proceed: ([NearbyInstaller]) -> Void
     @Environment(\.dismiss) private var dismiss

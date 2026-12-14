@@ -1,6 +1,7 @@
 import SwiftUI
 
 private struct Rating: View {
+    @Environment(\.locale) private var locale
     let value: String
     private var color: Color {
         switch value {
@@ -97,6 +98,7 @@ private struct GameCard: View {
 }
 
 struct CompatibilityView: View {
+    @Environment(\.locale) private var locale
     @Binding var search: String
     let installed: Set<Launcher>
     let openLauncher: (Launcher) -> Void
@@ -195,6 +197,7 @@ struct CompatibilityView: View {
 }
 
 private struct ReportSheet: View {
+    @Environment(\.locale) private var locale
     let installed: Set<Launcher>
     let choose: (Launcher) -> Void
     let game: Compatibility.Game

@@ -23,6 +23,7 @@ struct MacLaunchers: View {
 }
 
 struct PlayOptions: View {
+    @Environment(\.locale) private var locale
     let game: Compatibility.Game
     let details: Compatibility.Details?
     let installed: Set<Launcher>

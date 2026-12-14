@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct Welcome: View {
+    @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var scheme
     let spaces: [String]
     let installed: Set<Launcher>

@@ -1,6 +1,6 @@
 [package]
 name = "vintide"
-version = "0.6.3"
+version = "0.7.0"
 edition = "2021"
 license = "MIT"
 description = "Manage Wine bottles and launch Windows apps on macOS and Linux"

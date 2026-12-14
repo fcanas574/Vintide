@@ -26,6 +26,7 @@ private actor AppIcons {
 }
 
 struct AppTile: View {
+    @Environment(\.locale) private var locale
     let app: LibraryApp
     let checkCompatibility: () -> Void
     let remove: (() -> Void)?

@@ -329,3 +329,15 @@
 "Available space" = "可用空間";
 "Free up space before installing this game." = "請先騰出空間再安裝此遊戲。";
 "These sizes are for the full game. Existing files can reduce the download." = "以上為完整遊戲的大小。現有檔案可能會減少下載量。";
+"Language" = "語言";
+"App language" = "App 語言";
+"Follow macOS" = "跟隨 macOS";
+"App updates" = "App 更新";
+"Automatically check for updates" = "自動檢查更新";
+"Check GitHub once a day. You choose when to download and install updates." = "每天在 GitHub 上檢查一次更新。你可以自行決定何時下載和安裝更新。";
+"Check now" = "立即檢查";
+"Checking for updates…" = "正在檢查更新…";
+"Couldn’t check for updates. Try again later." = "無法檢查更新，請稍後再試。";
+"Vintide is up to date." = "Vintide 已是最新版本。";
+"Vintide %@ is available." = "Vintide %@ 現已推出。";
+"View release" = "查看版本";

@@ -329,3 +329,15 @@
 "Available space" = "空き容量";
 "Free up space before installing this game." = "ゲームをインストールする前に空き容量を確保してください。";
 "These sizes are for the full game. Existing files can reduce the download." = "ゲーム全体のサイズです。既存のファイルがある場合、ダウンロード容量が少なくなることがあります。";
+"Language" = "言語";
+"App language" = "アプリの言語";
+"Follow macOS" = "macOS に合わせる";
+"App updates" = "アプリのアップデート";
+"Automatically check for updates" = "アップデートを自動的に確認";
+"Check GitHub once a day. You choose when to download and install updates." = "1 日に 1 回 GitHub を確認します。アップデートのダウンロードとインストールのタイミングは自分で選べます。";
+"Check now" = "今すぐ確認";
+"Checking for updates…" = "アップデートを確認中…";
+"Couldn’t check for updates. Try again later." = "アップデートを確認できませんでした。あとでやり直してください。";
+"Vintide is up to date." = "Vintide は最新です。";
+"Vintide %@ is available." = "Vintide %@ が利用できます。";
+"View release" = "リリースを表示";
