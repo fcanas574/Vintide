@@ -352,3 +352,8 @@
 "This game requires DirectX 12. D3DMetal is unavailable on this Mac." = "Este juego requiere DirectX 12. D3DMetal no está disponible en esta Mac.";
 "Play anyway" = "Jugar de todos modos";
 "DirectX 12" = "DirectX 12";
+"Cancel download?" = "¿Cancelar la descarga?";
+"Keep downloading" = "Seguir descargando";
+"Cancel download" = "Cancelar descarga";
+"Canceling download…" = "Cancelando la descarga…";
+"Stop downloading %@? Downloaded files will be kept so you can resume later." = "¿Detener la descarga de %@? Se conservarán los archivos descargados para que puedas reanudarla más tarde.";

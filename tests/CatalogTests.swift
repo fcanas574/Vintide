@@ -337,6 +337,14 @@ struct CatalogTests {
           "-y install")
             test "$3" = Game-123
             test "$7/$9" = "$(dirname "$(dirname "$7")")/drive_c/Vintide Games/Game-123"
+            if test -f simulate-cancel; then
+              trap '' INT
+              touch tmp/Game-123.resume
+              sleep 15 &
+              echo '= Progress: 12.00%' >&2
+              wait
+              exit 1
+            fi
             mkdir -p "$7/$9/bin"
             touch "$7/$9/bin/Test.exe"
             echo 'Download size: 100.00 MiB (Compression savings: 61.0%)' >&2
@@ -394,6 +402,27 @@ struct CatalogTests {
             var latest = EpicLibrary.Transfer()
             func record(_ value: EpicLibrary.Transfer) { latest = value }
         }
+        let flag = library.profile.appending(component: "simulate-cancel")
+        try Data().write(to: flag)
+        let cancelProgress = Capture()
+        let canceledTask = Task {
+            try await library.install(owned[0]) { await cancelProgress.record($0) }
+        }
+        for _ in 0..<100 {
+            if await cancelProgress.latest.percent != nil { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let observed = await cancelProgress.latest
+        precondition(observed.percent == 12)
+        let start = Date()
+        canceledTask.cancel()
+        do {
+            try await canceledTask.value
+            fatalError("Canceled download succeeded")
+        } catch is CancellationError {}
+        precondition(Date().timeIntervalSince(start) < 8 && library.canResume(id))
+        try fm.removeItem(at: flag)
+        try fm.removeItem(at: marker)
         let capture = Capture()
         try await library.install(owned[0]) { await capture.record($0) }
         let latest = await capture.latest

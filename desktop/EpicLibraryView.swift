@@ -12,6 +12,7 @@ import WebKit
     @Published var progress = EpicLibrary.Transfer()
     @Published var failure: String?
     @Published var downloading: String?
+    @Published private(set) var stopping = false
     private var profile: URL?
 
     func open(_ library: EpicLibrary) {
@@ -37,6 +38,9 @@ import WebKit
                 connected = library.connected
                 if !connected { games = []; installed = [:]; loaded = false }
                 downloading = nil
+                stopping = false
+                progress = EpicLibrary.Transfer()
+                status = ""
                 task = nil
             }
             do { try await action() }
@@ -61,7 +65,15 @@ import WebKit
     }
 
     private func report(_ transfer: EpicLibrary.Transfer, for id: String) {
-        if downloading == id { progress = transfer }
+        if !stopping && downloading == id { progress = transfer }
+    }
+
+    func cancelDownload(_ id: String) {
+        guard downloading == id, let task, !stopping else { return }
+        stopping = true
+        status = localized("Canceling download…")
+        progress = EpicLibrary.Transfer()
+        task.cancel()
     }
 
     func install(_ game: EpicLibrary.Game, in library: EpicLibrary) {
@@ -84,6 +96,7 @@ struct EpicLibraryView: View {
     let check: (String) -> Void
     let remove: (String, String) -> Void
     @State private var achievements: EpicLibrary.Game?
+    @State private var cancelID: String?
     @State private var proposed: EpicLibrary.Game?
     @State private var query = ""
     @State private var signingIn = false
@@ -108,7 +121,12 @@ struct EpicLibraryView: View {
             if let failure = session.failure {
                 Text(failure).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
-            if session.task != nil {
+            if session.stopping {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text(session.status).font(.headline)
+                }
+            } else if session.task != nil {
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {
                         ViewThatFits(in: .horizontal) {
@@ -127,7 +145,10 @@ struct EpicLibraryView: View {
                     if let value = session.progress.percent {
                         Text(value / 100, format: .percent.precision(.fractionLength(0))).monospacedDigit()
                     }
-                    Button("Cancel") { session.task?.cancel() }.actionStyle()
+                    Button("Cancel") {
+                        if let id = session.downloading { cancelID = id }
+                        else { session.task?.cancel() }
+                    }.actionStyle()
                 }
             }
             if session.connected {
@@ -165,6 +186,15 @@ struct EpicLibraryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear { session.open(library) }
+        .onChange(of: session.downloading) { _ in cancelID = nil }
+        .alert("Cancel download?", isPresented: Binding(get: { cancelID != nil },
+            set: { if !$0 { cancelID = nil } }), presenting: cancelID) { id in
+            Button("Keep downloading", role: .cancel) {}
+            Button("Cancel download", role: .destructive) { session.cancelDownload(id) }
+        } message: { id in
+            let title = session.games.first { $0.id == id }?.title ?? id
+            Text(localized("Stop downloading %@? Downloaded files will be kept so you can resume later.", title))
+        }
         .sheet(item: $achievements) { game in
             EpicAchievementsView(library: library, game: game)
         }

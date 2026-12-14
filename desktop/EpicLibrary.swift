@@ -318,6 +318,10 @@ struct EpicLibrary: Sendable, Identifiable {
             process.terminationHandler = { _ in continuation.finish() }
         }
         try process.run()
+        // Only target an isolated group led by this specific download helper.
+        // Workers may keep stderr open even after their parent exits.
+        let pid = process.processIdentifier
+        let downloadGroup = progress != nil && pid > 1 && getpgid(pid) == pid && pid != getpgrp()
         if let input { try stdin.fileHandleForWriting.write(contentsOf: Data((input + "\n").utf8)) }
         try stdin.fileHandleForWriting.close()
         let output = await withTaskCancellationHandler {
@@ -343,7 +347,22 @@ struct EpicLibrary: Sendable, Identifiable {
                 return result
             }.value
         } onCancel: {
-            if process.isRunning { process.interrupt() }
+            if downloadGroup {
+                // Allow the downloader to flush its resume record first. Some
+                // workers ignore interrupts while waiting on a queue.
+                guard killpg(pid, SIGINT) == 0 else { return }
+                Task.detached {
+                    for signal in [SIGTERM, SIGKILL] {
+                        for _ in 0..<20 {
+                            try await Task.sleep(for: .milliseconds(100))
+                            guard killpg(pid, 0) == 0 else { return }
+                        }
+                        guard killpg(pid, signal) == 0 else { return }
+                    }
+                }
+            } else if process.isRunning {
+                process.interrupt()
+            }
         }
         try Task.checkCancellation()
         guard process.terminationStatus == 0 else {
