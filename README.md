@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.7.0-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.7.3-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -123,7 +123,8 @@ Vintide shows the installed size, full download size and available space.
 Updates and resumed downloads can reuse existing files. Use **•••** on a
 game to check compatibility or update it. Downloads continue while you
 browse other spaces. Switch to **Apps & Games** for local installations.
-Games download into `C:\Vintide Games` inside the space. Use **Resume** for
+Games download into `C:\Vintide Games` inside the space. Choose **Cancel**
+then **Cancel download** to stop a transfer and keep partial files. Use **Resume** for
 interrupted downloads and **Play** to start
 a game with the space’s engine and graphics settings. Some titles require
 additional services or a publisher’s launcher.
