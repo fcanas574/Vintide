@@ -86,7 +86,7 @@ struct GameStores: Sendable {
 
     private static func request<T: Decodable>(_ url: URL) async throws -> T {
         var request = URLRequest(url: url, timeoutInterval: 9)
-        request.setValue("Vintide/0.8.5 (https://github.com/fcanas574/Vintide)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Vintide/0.8.6 (https://github.com/fcanas574/Vintide)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(T.self, from: data)

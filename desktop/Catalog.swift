@@ -81,6 +81,18 @@ struct WineServiceLog {
     }
 }
 
+enum GenshinCompatibility {
+    // Unknown layouts stay experimental. Finding the loader alone cannot prove compatibility.
+    static func missingLoader(wine: String) -> Bool {
+        guard wine.hasPrefix("/") else { return false }
+        let modules = URL(filePath: wine).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "lib/wine/x86_64-windows")
+        let files = FileManager.default
+        return files.isReadableFile(atPath: modules.appending(path: "ntoskrnl.exe").path)
+            && !files.isReadableFile(atPath: modules.appending(path: "wdfldr.sys").path)
+    }
+}
+
 // Only consider driver messages produced during this launch. The log may
 // persist across updates, be truncated, or not exist until the first failure.
 struct GenshinDriverLog {
@@ -179,6 +191,11 @@ struct CommandError: LocalizedError {
     }
 
     var exitedWithFive: Bool { details.split(separator: "\n").first == "Exit status 5" }
+    enum GenshinRecovery { case incompatibleDriver, verifyFiles }
+    var genshinRecovery: GenshinRecovery? {
+        if missingDriverLoader { return .incompatibleDriver }
+        return exitedWithFive ? .verifyFiles : nil
+    }
     var missingDriverLoader: Bool {
         details.lowercased().split(whereSeparator: \.isNewline).contains {
             $0.contains("hoyokprotect.sys") && $0.contains("wdfldr.sys") && $0.contains("not found")

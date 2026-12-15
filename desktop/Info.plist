@@ -40,7 +40,7 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
-    <string>26</string>
+    <string>27</string>
     <key>SUPublicEDKey</key>
     <string>J9YEP/C5rCzu4GyJ0MD+55zJY+XfzG06gVTJjcwLg3M=</string>
     <key>SUFeedURL</key>
@@ -53,7 +53,7 @@
     <key>SURequireFeedBundleIdentifier</key><true/>
     <key>SUSendsSystemProfile</key><false/>
     <key>CFBundleShortVersionString</key>
-    <string>0.8.5</string>
+    <string>0.8.6</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
 </dict>

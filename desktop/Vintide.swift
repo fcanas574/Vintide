@@ -3,7 +3,8 @@ import UniformTypeIdentifiers
 
 private func execute(_ args: [String], wine: String, creatingGenshin: Bool = false,
                      serviceLog: WineServiceLog? = nil) async throws -> String {
-    if args.count >= 3, args.first == "run" || (args.first == "exec" && args[2] == "start"),
+    let arm = wine == GenshinARM.binary.path
+    if !arm, args.count >= 3, args.first == "run" || (args.first == "exec" && args[2] == "start"),
        let space = try? SpaceStorage.checkedSpace(args[1]) {
         // Older/custom engines may lack reg.exe. Never block a launch on this preference.
         try? await MouseRecovery.prepare(space) { command in
@@ -22,6 +23,12 @@ private func execute(_ args: [String], wine: String, creatingGenshin: Bool = fal
         if !wine.isEmpty { env["VINTIDE_WINE"] = wine }
         if wine == Engine.sikarugir.path {
             try GraphicsStore.configure(&env, args: args, creatingGenshin: creatingGenshin)
+        }
+        if arm {
+            guard args.count >= 2 else { throw SetupError(localized("Cannot identify this space.")) }
+            env["VINTIDE_HOME"] = try GenshinARM.home(for: args[1]).path
+            env["WINEESYNC"] = "1"
+            env["WINEDLLOVERRIDES"] = "mscoree,mshtml="
         }
         process.environment = env
 
@@ -160,7 +167,7 @@ struct Library: View {
     @State private var creating = false
     @State private var name = ""
     @State private var notice: String?
-    @State private var genshinFailure: (space: String, message: String)?
+    @State private var genshinFailure: (space: String, message: String, recovery: CommandError.GenshinRecovery)?
     @State private var activity: String?
     @State private var installerWindow: NSRunningApplication?
     @State private var running = 0
@@ -450,7 +457,7 @@ struct Library: View {
         librarySheets
         .alert(EpicLibrary.genshinTitle, isPresented: Binding(get: { genshinFailure != nil },
             set: { if !$0 { genshinFailure = nil } }), presenting: genshinFailure) { failure in
-            if let library = genshinLibrary, library.spaceName == failure.space {
+            if failure.recovery == .verifyFiles, let library = genshinLibrary, library.spaceName == failure.space {
                 Button("Verify game files") {
                     viewSpace(failure.space)
                     genshinSession.verify(library)
@@ -942,14 +949,20 @@ struct Library: View {
             }
             if !showAllFiles, let library = bottle == genshinLibrary?.spaceName ? genshinLibrary :
                 (bottle == EpicLibrary.space && showEpicGames ? epicLibrary : nil) {
-                EpicLibraryView(library: library, session: library.standalone ? genshinSession : epicSession, play: { app in
+                EpicLibraryView(library: library, wine: path(for: bottle), session: library.standalone ? genshinSession : epicSession, play: { app in
                     guard engineReady else { showSetup(space: bottle); return }
                     let request = LaunchRequest(space: bottle, app: app.file, installers: [])
                     runApp(request, with: [], game: app)
+                }, playARM: { app in
+                    guard library.standalone, GenshinARM.supported, app.epicID == EpicLibrary.genshinID,
+                          running == 0, activity == nil else { return }
+                    let request = LaunchRequest(space: bottle, app: app.file, installers: [])
+                    startApp(request, with: [], game: app, arm: true)
                 }, check: { title in
                     compatibilitySearch = title
                     selected = compatibilityID
-                }, remove: { removingStandalone = library.standalone; gameRemoval = ($0, $1) }).id(library.id)
+                }, remove: { removingStandalone = library.standalone; gameRemoval = ($0, $1) })
+                .disabled(library.standalone && running > 0).id(library.id)
             } else {
                 installedApps(bottle, visible: visible, matches: matches)
             }
@@ -1064,9 +1077,9 @@ struct Library: View {
         startApp(request, with: installers, game: game)
     }
 
-    private func startApp(_ request: LaunchRequest, with installers: [NearbyInstaller], game: LibraryApp?) {
+    private func startApp(_ request: LaunchRequest, with installers: [NearbyInstaller], game: LibraryApp?, arm: Bool = false) {
         let bottle = request.space
-        let wine = path(for: bottle)
+        let wine = arm ? GenshinARM.binary.path : path(for: bottle)
         running += 1
         Task {
             defer { running -= 1 }
@@ -1091,9 +1104,22 @@ struct Library: View {
                             activity = localized("Checking %@…", EpicLibrary.genshinTitle)
                             defer { activity = nil }
                             try await library.checkGenshin(game.file)
+                            if arm {
+                                let home = try GenshinARM.home(for: bottle)
+                                try await GenshinARM.install { message in await MainActor.run { activity = message } }
+                                activity = localized("Starting %@…", GenshinARM.title)
+                                if !FileManager.default.fileExists(atPath: home.appending(component: bottle).path) {
+                                    _ = try await execute(["create", bottle], wine: wine, serviceLog: services)
+                                }
+                                _ = try SpaceStorage.checkedSpace(bottle, under: home)
+                            }
                             GenshinNetwork.prepareDispatch()
                             try await Launcher.prepareGenshin(in: bottle, standalone: standalone, run: { args in
-                                try await runSetup(args, wine: wine, serviceLog: services)
+                                if arm {
+                                    let command = args.first == "run" ? args + ["/quiet"] : args
+                                    return try await execute(command, wine: wine, serviceLog: services)
+                                }
+                                return try await runSetup(args, wine: wine, serviceLog: services)
                             }, progress: { message in await MainActor.run { activity = message } })
                         }
                         let start = services?.markLaunch() ?? 0
@@ -1104,15 +1130,15 @@ struct Library: View {
                             let serviceOutput = services?.messages(since: start) ?? ""
                             let failure = CommandError(details: error.details + "\n" + serviceOutput,
                                                        driverFailure: log.failure())
-                            if standalone, failure.exitedWithFive {
+                            if let recovery = failure.genshinRecovery, standalone || recovery == .incompatibleDriver {
                                 var message = genshinMessage(failure, wine: wine, bottle: bottle)
-                                if failure.missingDriverLoader {
+                                if recovery == .incompatibleDriver {
                                     message += "\n\n" + localized("Wine couldn’t load the Windows driver required by Genshin Impact. Reinstalling the game won’t add this Windows component.")
                                 }
                                 if await GenshinNetwork.checkHosts() {
                                     message += "\n\n" + localized("Some HoYoverse addresses point to this Mac. Check your network filters or /etc/hosts before trying again.")
                                 }
-                                genshinFailure = (bottle, message)
+                                genshinFailure = (bottle, message, recovery)
                                 return
                             }
                             throw failure
@@ -1141,7 +1167,8 @@ struct Library: View {
     }
 
     private func genshinMessage(_ failure: CommandError, wine: String, bottle: String) -> String {
-        let engine = Engine.allCases.first { $0.path == wine }?.rawValue ?? "Wine"
+        let engine = wine == GenshinARM.binary.path ? GenshinARM.title :
+            (Engine.allCases.first { $0.path == wine }?.rawValue ?? "Wine")
         let graphics = wine == Engine.sikarugir.path ? " · " + GraphicsStore.selected(bottle).rawValue : ""
         return localized("Genshin Impact stopped unexpectedly. Exit code %@.", failure.launchCode)
             + "\nVintide " + AppRelease.current + " · " + engine + graphics

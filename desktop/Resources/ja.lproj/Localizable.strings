@@ -383,3 +383,11 @@
 "Some HoYoverse addresses point to this Mac. Check your network filters or /etc/hosts before trying again." = "一部の HoYoverse アドレスがこの Mac を指しています。ネットワークフィルタまたは /etc/hosts を確認してから、もう一度お試しください。";
 "Wine couldn’t load the Windows driver required by Genshin Impact. Reinstalling the game won’t add this Windows component." = "原神に必要な Windows ドライバーを Wine で読み込めませんでした。ゲームを再インストールしても、この Windows コンポーネントは追加されません。";
 "Couldn’t set up Windows 11 for Genshin Impact. Close apps in this space and try again." = "原神用の Windows 11 を設定できませんでした。このスペースのアプリを閉じてから、もう一度お試しください。";
+
+"This engine lacks a Windows component Genshin Impact needs to start. Downloading the game won’t add it." = "このエンジンには原神の起動に必要な Windows コンポーネントがありません。ゲームをダウンロードしても追加されません。";
+"Download anyway" = "それでもダウンロード";
+"Play · ARM64" = "プレイ · ARM64";
+"Download and play" = "ダウンロードしてプレイ";
+"Use space engine" = "スペースのエンジンを使用";
+"Download Wine ARM64 and DXMT (139 MB) from YAAGL? Vintide will reuse your game files and install Visual C++ separately." = "YAAGL から Wine ARM64 と DXMT（139 MB）をダウンロードしますか？既存のゲームファイルを使用し、Visual C++ は別途インストールします。";
+"Experimental ARM64 mode uses DXMT in a separate profile. One player reported a steady 60 FPS on an M5. Performance may vary." = "試験版の ARM64 モードでは専用プロファイルで DXMT を使用します。M5 で安定して 60 FPS で遊べたという報告が 1 件あります。性能は環境によって異なります。";

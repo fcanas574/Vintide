@@ -205,3 +205,91 @@ enum Engine: String, CaseIterable, Identifiable {
         throw Failure(localized("%@ could not start. Try another engine.", rawValue))
     }
 }
+
+// Dedicated ARM64 prefix. An x64 Wine prefix cannot safely be upgraded in place.
+enum GenshinARM {
+    static var supported: Bool {
+        #if arch(arm64)
+        return ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 26, minorVersion: 4, patchVersion: 0))
+        #else
+        return false
+        #endif
+    }
+    static let title = "Wine ARM64 11.22 · DXMT"
+    static let directory = URL.applicationSupportDirectory.appending(path: "Vintide/Runtimes/genshin-arm64-11.22-dxmt-654f547")
+    static let binary = directory.appending(path: "wine/bin/wine")
+    static let runtime = Package(file: "runtime.tar.xz",
+        source: URL(string: "https://github.com/yaagl/anime-game-wine/releases/download/wine-11-22-alpha1/wine-11.22-alpha-1-arm64.tar.xz")!,
+        digest: "45480533a1b4bb7cbf6d1dc2ae05dee4546b2e655dd064b661621c3efd506ba1")
+    static let revision = "654f547ffab4e0c395ee368aad52bb4586b04576"
+    static let graphics = Package(file: "dxmt.zip",
+        source: URL(string: "https://github.com/yaagl/anime-game-wine/releases/download/dxmt-654f547/dxmt-\(revision).zip")!,
+        digest: "fbc0721fb72ebafd2bad0dbdd3d13a52056fd10c4a9a699cee2689363823255b")
+    static let modules = ["dxgi.dll", "d3d11.dll", "d3d10core.dll", "winemetal.dll"]
+    static func ready(in root: URL = directory) -> Bool {
+        let files = FileManager.default
+        return ["wine/bin/wine", "wine/bin/wineserver"].allSatisfy {
+            files.isExecutableFile(atPath: root.appending(path: $0).path)
+        } && modules.allSatisfy {
+            files.isReadableFile(atPath: root.appending(path: "wine/lib/wine/aarch64-windows/" + $0).path)
+        } && files.isReadableFile(atPath: root.appending(path: "wine/lib/wine/aarch64-unix/winemetal.so").path)
+    }
+
+    static func install(progress: (String) async -> Void) async throws {
+        guard supported else { throw SetupError(localized("This engine needs a different macOS version.")) }
+        if ready() { return }
+        let work = directory.deletingLastPathComponent().appending(component: UUID().uuidString)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: work) }
+        for (package, label) in [(runtime, "Wine ARM64"), (graphics, "DXMT")] {
+            await progress(localized("Downloading %@…", label))
+            _ = try await package.download(into: work)
+        }
+        await progress(localized("Unpacking %@…", title))
+        try assemble(work: work, destination: directory)
+    }
+
+    static func assemble(work: URL, destination: URL) throws {
+        let files = FileManager.default
+        let stage = work.appending(component: "stage")
+        try files.createDirectory(at: stage, withIntermediateDirectories: false)
+        func expand(_ file: URL, to folder: URL) throws {
+            try Task.checkCancellation()
+            let task = Process()
+            task.executableURL = URL(filePath: "/usr/bin/tar")
+            task.arguments = ["-xf", file.path, "-C", folder.path]
+            try task.run()
+            task.waitUntilExit()
+            guard task.terminationStatus == 0 else {
+                throw SetupError(localized("Could not unpack Wine. Check available storage and retry."))
+            }
+        }
+        let wine = work.appending(component: runtime.file)
+        let dxmt = work.appending(component: graphics.file)
+        try runtime.verify(wine)
+        try graphics.verify(dxmt)
+        try expand(wine, to: stage)
+        try expand(dxmt, to: work)
+        try expand(work.appending(component: "dxmt-\(revision).tar.gz"), to: work)
+        for name in modules + ["winemetal.so"] {
+            let relative = (name.hasSuffix(".so") ? "aarch64-unix/" : "aarch64-windows/") + name
+            let target = stage.appending(path: "wine/lib/wine/" + relative)
+            if files.fileExists(atPath: target.path) { try files.removeItem(at: target) }
+            try files.copyItem(at: work.appending(path: revision + "/" + relative), to: target)
+        }
+        guard ready(in: stage) else { throw SetupError(localized("Couldn’t prepare Wine 11 graphics. Try again.")) }
+        try Task.checkCancellation()
+        try files.moveItem(at: stage, to: destination)
+    }
+
+    static func home(for name: String, under root: URL = SpaceStorage.root) throws -> URL {
+        let space = try SpaceStorage.checkedSpace(name, under: root)
+        let home = space.appending(component: ".vintide-arm64")
+        let files = FileManager.default
+        guard (try? files.attributesOfItem(atPath: space.appending(component: ".vintide-genshin").path)[.type] as? FileAttributeType) == .typeRegular,
+              (try? files.destinationOfSymbolicLink(atPath: home.path)) == nil,
+              !files.fileExists(atPath: home.path) || (try? files.attributesOfItem(atPath: home.path)[.type] as? FileAttributeType) == .typeDirectory
+        else { throw SetupError(localized("This folder isn’t a Vintide space.")) }
+        return home
+    }
+}

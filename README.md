@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.5-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.6-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -137,6 +137,20 @@ additional services or a publisher’s launcher.
 
 ### Genshin Impact (experimental)
 
+**Apple silicon with macOS 26.4 or later.** In a dedicated Genshin space,
+choose **Play · ARM64**. The first launch downloads about 139 MB of
+[Wine ARM64 11.22](https://github.com/yaagl/anime-game-wine/releases/tag/wine-11-22-alpha1)
+and [DXMT](https://github.com/yaagl/anime-game-wine/releases/tag/dxmt-654f547)
+from YAAGL. Vintide checks both archives against pinned SHA-256 hashes.
+Visual C++ is installed separately in a private Windows 11 profile inside
+the space. The profile reuses your game files. Removing the space also
+removes this profile. Choose **Use space engine** from the adjacent menu
+to launch with the original settings.
+
+One player reported a steady 60 FPS in the global client on an M5 running
+macOS 27.2.1 with this combination. Performance may vary. The M3 has yet
+to be tested with ARM64 mode.
+
 In **Discover**, choose **Create space** on the **Genshin Impact** card,
 then **Install** to review download size and available storage. No Epic
 account is required. Vintide downloads the global Windows client and English
@@ -161,9 +175,13 @@ update** opens the download review. An older version can also cause differences.
 If startup fails, the alert includes the exit code, engine, graphics layer
 and macOS version. Exit code 5 alone does not identify a driver failure.
 
-If you see **exit code 5** in the standalone space, choose **Verify game files**
-in the alert. If the scan is clean, keep the installation. Reinstalling the
-same files is unlikely to help. Check the other details in the alert.
+If the alert includes `wdfldr.sys`, keep the installed files. Sikarugir
+10.0_8 and Wine Stable 11 both failed before sign-in in our tests. On
+supported Macs, try **Play · ARM64** in a dedicated Genshin space.
+File verification cannot install a missing Windows driver framework.
+
+For other **exit code 5** failures, use **Verify game files** if offered.
+If the scan is clean, keep the installation and check the other details.
 
 - A missing DLL name helps identify a dependency. Include its exact name in a report.
 - A game driver error such as `[4,1114,0]` or a missing `wdfldr.sys` points to
@@ -181,7 +199,7 @@ Sign in inside the game
 with your existing HoYoverse account and choose your usual server.
 [HoYoverse’s account guide](https://support.hoyoverse.com/hc/en-us/articles/49686220120217-I-ve-recently-changed-my-device-and-I-ve-lost-my-game-progress-what-should-I-do)
 explains how linked sign-in methods work. Vintide does not collect HoYoverse
-passwords. Full installation, game login and gameplay remain unverified.
+passwords.
 Game protection may prevent launch. Vintide does not modify those protections.
 
 ### Epic achievements and removal

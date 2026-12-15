@@ -113,8 +113,17 @@ import WebKit
 struct EpicLibraryView: View {
     @Environment(\.locale) private var locale
     let library: EpicLibrary
+    let wine: String
     @ObservedObject var session: EpicSession
+    private var genshinWine: String {
+        if wine == Engine.sikarugir.path && GraphicsStore.selected(library.spaceName) == .dxmt {
+            return GraphicsStore.executable.path
+        }
+        return wine
+    }
+    @State private var confirmARM = false
     let play: (LibraryApp) -> Void
+    let playARM: (LibraryApp) -> Void
     let check: (String) -> Void
     let remove: (String, String) -> Void
     @State private var achievements: EpicLibrary.Game?
@@ -181,7 +190,24 @@ struct EpicLibraryView: View {
                     VStack(alignment: .leading, spacing: 18) {
                         GenshinCard {
                             if let app, !resume {
-                                Button("Play") { play(app) }.buttonStyle(.borderedProminent)
+                                if GenshinARM.supported {
+                                    Button("Play · ARM64") {
+                                        if GenshinARM.ready() { playARM(app) }
+                                        else { confirmARM = true }
+                                    }.buttonStyle(.borderedProminent)
+                                        .alert(GenshinARM.title, isPresented: $confirmARM) {
+                                            Button("Cancel", role: .cancel) {}
+                                            Button("Download and play") { playARM(app) }
+                                        } message: {
+                                            Text("Download Wine ARM64 and DXMT (139 MB) from YAAGL? Vintide will reuse your game files and install Visual C++ separately.")
+                                        }
+                                    Menu {
+                                        Button("Use space engine") { play(app) }
+                                    } label: { Image(systemName: "ellipsis.circle") }
+                                    .fixedSize().accessibilityLabel("Use space engine")
+                                } else {
+                                    Button("Play") { play(app) }.buttonStyle(.borderedProminent)
+                                }
                                 Button("Update") { proposed = game }.buttonStyle(.bordered)
                             } else {
                                 Button(resume ? localized("Resume") : localized("Install")) { proposed = game }
@@ -206,8 +232,7 @@ struct EpicLibraryView: View {
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         Label("Sign in to HoYoverse in the game. Use the same account and server to keep your progress. No Epic sign-in is needed.", systemImage: "person.crop.circle")
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("Experimental direct install from HoYoverse with English audio. Gameplay on Mac is unverified. Game protection may prevent launch.")
-                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        GenshinDownloadNotice(arm: GenshinARM.supported, missingLoader: GenshinCompatibility.missingLoader(wine: genshinWine))
                         HStack {
                             Button("Check compatibility…") { check(game.title) }.buttonStyle(.bordered)
                             if library.hasDirectDownload {
@@ -265,7 +290,7 @@ struct EpicLibraryView: View {
             EpicAchievementsView(library: library, game: game)
         }
         .sheet(item: $proposed) { game in
-            EpicInstallReview(library: library, game: game, resume: library.canResume(game.id),
+            EpicInstallReview(library: library, game: game, wine: genshinWine, resume: library.canResume(game.id),
                               update: game.id == EpicLibrary.genshinID ? library.hasDirectDownload : session.installed[game.id] != nil) {
                 proposed = nil
                 session.install(game, in: library)
@@ -306,11 +331,38 @@ struct EpicLibraryView: View {
     }
 }
 
+private struct GenshinDownloadNotice: View {
+    let arm: Bool
+    let missingLoader: Bool
+
+    var body: some View {
+        if arm {
+            Label("Experimental ARM64 mode uses DXMT in a separate profile. One player reported a steady 60 FPS on an M5. Performance may vary.", systemImage: "desktopcomputer")
+                .fixedSize(horizontal: false, vertical: true)
+        } else if missingLoader {
+            Label("This engine lacks a Windows component Genshin Impact needs to start. Downloading the game won’t add it.", systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+        } else {
+            Text("Experimental direct install from HoYoverse with English audio. Gameplay on Mac is unverified. Game protection may prevent launch.")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 struct EpicInstallReview: View {
     @Environment(\.locale) private var locale
     let library: EpicLibrary
     let game: EpicLibrary.Game
+    let wine: String
     let resume, update: Bool
+    private var driverWarning: Bool {
+        game.id == EpicLibrary.genshinID && !(library.standalone && GenshinARM.supported) && GenshinCompatibility.missingLoader(wine: wine)
+    }
+    private var confirmTitle: String {
+        if resume { return localized("Resume") }
+        if update { return localized("Update") }
+        return driverWarning ? localized("Download anyway") : localized("Install")
+    }
     let confirm: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var size: EpicLibrary.InstallSize?
@@ -350,8 +402,7 @@ struct EpicInstallReview: View {
                 }.monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
             }
             if game.id == EpicLibrary.genshinID {
-                Text("Experimental direct install from HoYoverse with English audio. Gameplay on Mac is unverified. Game protection may prevent launch.")
-                    .fixedSize(horizontal: false, vertical: true)
+                GenshinDownloadNotice(arm: library.standalone && GenshinARM.supported, missingLoader: driverWarning)
                 if !checking && size == nil {
                     Text("Download size unavailable. Try again later.").foregroundStyle(.orange)
                 }
@@ -368,8 +419,7 @@ struct EpicInstallReview: View {
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.buttonStyle(.bordered).keyboardShortcut(.cancelAction)
-                Button(resume ? localized("Resume") : update ? localized("Update") : localized("Install"),
-                       action: confirm)
+                Button(confirmTitle, action: confirm)
                     .buttonStyle(.borderedProminent).disabled(checking || insufficient || (game.id == EpicLibrary.genshinID && size == nil))
             }
         }
