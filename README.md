@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.4-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.5-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -143,7 +143,11 @@ account is required. Vintide downloads the global Windows client and English
 audio from HoYoverse. The Rust helper checks manifests, chunks and files.
 **Resume** rechecks partial files. **Update** checks the latest full manifests.
 
-**Play** checks the global client’s startup files against its local
+**Play** prepares a Windows 11 Wine profile automatically for new and existing
+Genshin spaces. Older installations in a shared Epic space use a per-game
+profile so other games keep their settings. No Windows download is required.
+
+Vintide checks the global client’s startup files against its local
 `pkg_version` manifest and verifies the 32-bit and 64-bit Visual C++ runtimes
 in that space. This works with existing installations. Follow any Microsoft
 setup prompts. If the file check fails, use **Update** to repair or update

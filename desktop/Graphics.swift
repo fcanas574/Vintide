@@ -67,7 +67,7 @@ enum GraphicsStore {
     }
 
     static func configure(_ environment: inout [String: String], args: [String],
-                          under root: URL = SpaceStorage.root) throws {
+                          under root: URL = SpaceStorage.root, creatingGenshin: Bool = false) throws {
         let mode = layer(for: args, under: root)
         for key in ["WINEDLLPATH_DXVK", "WINEDLLPATH_DXMT", "WINEDLLPATH_D3DMETAL", "CX_APPLEGPTK_LIBD3DSHARED_PATH", "VK_DRIVER_FILES"] {
             environment.removeValue(forKey: key)
@@ -91,10 +91,16 @@ enum GraphicsStore {
 
         // Setup, registry helpers and the game share a wineserver. Keep their
         // sync mode consistent, including when another helper starts first.
-        guard args.count >= 2, ["exec", "run", "config"].contains(args[0]),
-              let prefix = try? SpaceStorage.checkedSpace(args[1], under: root),
-              FileManager.default.fileExists(atPath: prefix.appending(path: ".vintide-genshin").path)
-        else { return }
+        guard args.count >= 2 else { return }
+        if args[0] == "create" {
+            // wineboot starts the server before the space marker can exist.
+            guard creatingGenshin else { return }
+        } else {
+            guard ["exec", "run", "config"].contains(args[0]),
+                  let prefix = try? SpaceStorage.checkedSpace(args[1], under: root),
+                  FileManager.default.fileExists(atPath: prefix.appending(path: ".vintide-genshin").path)
+            else { return }
+        }
         if environment["WINEMSYNC"] == nil && environment["WINEFSYNC"] == nil && environment["WINEESYNC"] == nil {
             environment["WINEESYNC"] = "1"
         }

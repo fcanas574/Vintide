@@ -381,3 +381,5 @@
 "Couldn’t verify game files. Check your connection and try again." = "ゲームファイルを検証できませんでした。接続を確認してもう一度お試しください。";
 "Download ZIP" = "ZIPをダウンロード";
 "Some HoYoverse addresses point to this Mac. Check your network filters or /etc/hosts before trying again." = "一部の HoYoverse アドレスがこの Mac を指しています。ネットワークフィルタまたは /etc/hosts を確認してから、もう一度お試しください。";
+"Wine couldn’t load the Windows driver required by Genshin Impact. Reinstalling the game won’t add this Windows component." = "原神に必要な Windows ドライバーを Wine で読み込めませんでした。ゲームを再インストールしても、この Windows コンポーネントは追加されません。";
+"Couldn’t set up Windows 11 for Genshin Impact. Close apps in this space and try again." = "原神用の Windows 11 を設定できませんでした。このスペースのアプリを閉じてから、もう一度お試しください。";

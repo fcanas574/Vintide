@@ -1,12 +1,13 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private func execute(_ args: [String], wine: String) async throws -> String {
+private func execute(_ args: [String], wine: String, creatingGenshin: Bool = false,
+                     serviceLog: WineServiceLog? = nil) async throws -> String {
     if args.count >= 3, args.first == "run" || (args.first == "exec" && args[2] == "start"),
        let space = try? SpaceStorage.checkedSpace(args[1]) {
         // Older/custom engines may lack reg.exe. Never block a launch on this preference.
         try? await MouseRecovery.prepare(space) { command in
-            try await execute(["exec", args[1]] + command, wine: wine)
+            try await execute(["exec", args[1]] + command, wine: wine, serviceLog: serviceLog)
         }
     }
     return try await Task.detached {
@@ -20,7 +21,7 @@ private func execute(_ args: [String], wine: String) async throws -> String {
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + (env["PATH"] ?? "/usr/bin:/bin")
         if !wine.isEmpty { env["VINTIDE_WINE"] = wine }
         if wine == Engine.sikarugir.path {
-            try GraphicsStore.configure(&env, args: args)
+            try GraphicsStore.configure(&env, args: args, creatingGenshin: creatingGenshin)
         }
         process.environment = env
 
@@ -31,7 +32,7 @@ private func execute(_ args: [String], wine: String) async throws -> String {
         let handle = try FileHandle(forWritingTo: log)
         defer { try? handle.close() }
         process.standardOutput = handle
-        process.standardError = handle
+        process.standardError = serviceLog?.writer ?? handle
         try process.run()
         process.waitUntilExit()
         let reader = try FileHandle(forReadingFrom: log)
@@ -637,10 +638,10 @@ struct Library: View {
         }.disabled(activity != nil)
     }
 
-    @MainActor private func runSetup(_ args: [String], wine: String) async throws -> String {
+    @MainActor private func runSetup(_ args: [String], wine: String, serviceLog: WineServiceLog? = nil) async throws -> String {
         guard args.first == "run", args.count >= 3,
               let setup = InstallerWindow(file: URL(filePath: args[2])) else {
-            return try await execute(args, wine: wine)
+            return try await execute(args, wine: wine, serviceLog: serviceLog)
         }
         let opening = activity
         let existing = Set(NSWorkspace.shared.runningApplications.map(\.processIdentifier))
@@ -658,7 +659,7 @@ struct Library: View {
             monitor.cancel()
             installerWindow = nil
         }
-        return try await execute(args, wine: wine)
+        return try await execute(args, wine: wine, serviceLog: serviceLog)
     }
 
     private var readyLibraries: Set<Launcher> {
@@ -690,7 +691,7 @@ struct Library: View {
             defer { activity = nil }
             do {
                 let chosen = Engine.sikarugir.installed && Engine.available.contains(.sikarugir) ? Engine.sikarugir.path : wine
-                _ = try await execute(["create", space], wine: chosen)
+                _ = try await execute(["create", space], wine: chosen, creatingGenshin: true)
                 let root = try SpaceStorage.checkedSpace(space)
                 try Data().write(to: root.appending(component: ".vintide-genshin"), options: .atomic)
                 if let engine = Engine.allCases.first(where: { $0.path == chosen }) {
@@ -1085,21 +1086,29 @@ struct Library: View {
                     let standalone = bottle == genshinLibrary?.spaceName
                     let library = try EpicLibrary(standaloneSpace: standalone ? bottle : nil)
                     if game.epicID == EpicLibrary.genshinID && game.file.lastPathComponent == "GenshinImpact.exe" {
+                        let services = try? WineServiceLog()
                         do {
                             activity = localized("Checking %@…", EpicLibrary.genshinTitle)
                             defer { activity = nil }
                             try await library.checkGenshin(game.file)
-                            try await Launcher.prepareGenshin(in: bottle, run: { args in
-                                try await runSetup(args, wine: wine)
+                            GenshinNetwork.prepareDispatch()
+                            try await Launcher.prepareGenshin(in: bottle, standalone: standalone, run: { args in
+                                try await runSetup(args, wine: wine, serviceLog: services)
                             }, progress: { message in await MainActor.run { activity = message } })
                         }
+                        let start = services?.markLaunch() ?? 0
                         let log = GenshinDriverLog(executable: game.file)
                         do {
-                            _ = try await execute(["run", bottle, game.file.path], wine: wine)
-                        } catch var failure as CommandError {
-                            failure.driverFailure = log.failure()
+                            _ = try await execute(["run", bottle, game.file.path], wine: wine, serviceLog: services)
+                        } catch let error as CommandError {
+                            let serviceOutput = services?.messages(since: start) ?? ""
+                            let failure = CommandError(details: error.details + "\n" + serviceOutput,
+                                                       driverFailure: log.failure())
                             if standalone, failure.exitedWithFive {
                                 var message = genshinMessage(failure, wine: wine, bottle: bottle)
+                                if failure.missingDriverLoader {
+                                    message += "\n\n" + localized("Wine couldn’t load the Windows driver required by Genshin Impact. Reinstalling the game won’t add this Windows component.")
+                                }
                                 if await GenshinNetwork.checkHosts() {
                                     message += "\n\n" + localized("Some HoYoverse addresses point to this Mac. Check your network filters or /etc/hosts before trying again.")
                                 }

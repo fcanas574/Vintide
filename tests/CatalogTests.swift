@@ -16,6 +16,17 @@ struct CatalogTests {
         let driver = CommandError(details: "Exit status 5\ninitDriver Failed: Error [4,1114,0] /Users/private\ncode=c0000005")
         precondition(driver.exitedWithFive && driver.launchCode.contains("[4,1114,0]"))
         precondition(driver.launchCode.contains("0xC0000005") && !driver.launchCode.contains("private"))
+        let services = try WineServiceLog()
+        let missingLoader = "err:module:import_dll Library WDFLDR.SYS (needed by C:/private/HoYoKProtect.sys) not found\n"
+        try services.writer.write(contentsOf: Data(missingLoader.utf8))
+        let start = services.markLaunch()
+        precondition(services.messages(since: start).isEmpty)
+        try services.writer.write(contentsOf: Data(missingLoader.utf8))
+        try services.writer.write(contentsOf: Data(repeating: 65, count: 140000))
+        let captured = CommandError(details: driver.details + "\n" + services.messages(since: start))
+        precondition(captured.missingDriverLoader && captured.launchCode.contains("wdfldr.sys"))
+        precondition(!captured.launchCode.contains("private") && !driver.missingDriverLoader)
+        precondition(!CommandError(details: "hoyokprotect.sys\nother wdfldr.sys not found").missingDriverLoader)
         precondition(GenshinNetwork.hasLocalRedirect("127.0.0.1 localhost game.hoyoverse.com"))
         precondition(!GenshinNetwork.hasLocalRedirect("# 0.0.0.0 mihoyo.com\n127.0.0.1 notmihoyo.com"))
         try await checkAppUpdates()
@@ -27,6 +38,7 @@ struct CatalogTests {
         try checkStores()
         try checkDX12()
         try await checkMouseRecovery()
+        try await checkGenshinProfile()
         func engines(_ major: Int, _ minor: Int = 0) -> [Engine] {
             Engine.choices(on: .init(majorVersion: major, minorVersion: minor, patchVersion: 0), appleSilicon: true)
         }
@@ -139,6 +151,33 @@ struct CatalogTests {
             }
         }
         print("Catalog checks passed")
+    }
+
+    static func checkGenshinProfile() async throws {
+        for dedicated in [false, true] {
+            let space = dedicated ? "Genshin Impact 2" : "Epic Games Launcher"
+            let key = dedicated ? #"HKCU\Software\Wine"# : #"HKCU\Software\Wine\AppDefaults\GenshinImpact.exe"#
+            var writes = 0
+            for _ in 0..<2 {
+                try await Launcher.prepareGenshinProfile(in: space, standalone: dedicated) { args in
+                    precondition(args.prefix(3) == ["exec", space, "reg"] && args[4] == key)
+                    if args[3] == "query" {
+                        if writes == 0 { throw CommandError(details: "Exit status 1") }
+                        return "    Version   REG_SZ   win11\r\n"
+                    }
+                    precondition(args[3] == "add" && args.suffix(3) == ["/d", "win11", "/f"])
+                    writes += 1
+                    return ""
+                }
+            }
+            precondition(writes == 1)
+        }
+        do {
+            try await Launcher.prepareGenshinProfile(in: "Genshin Impact", standalone: true) { _ in
+                "Version REG_SZ win10"
+            }
+            fatalError("A failed Windows profile change must not be silently accepted")
+        } catch is SetupError {}
     }
 
     static func checkMouseRecovery() async throws {
@@ -664,6 +703,17 @@ struct CatalogTests {
         try GraphicsStore.configure(&env, args: launch, under: root)
         precondition(env["WINEDLLPATH_DXVK"] == nil && env["VK_DRIVER_FILES"] == nil && env["WINEDLLPATH_D3DMETAL"] == nil)
         precondition(env["VINTIDE_WINE"] == Engine.sikarugir.path)
+        var boot = [String: String]()
+        let create = ["create", "Test Space"]
+        try GraphicsStore.configure(&boot, args: create, under: root)
+        precondition(boot["WINEESYNC"] == nil)
+        try GraphicsStore.configure(&boot, args: create, under: root, creatingGenshin: true)
+        precondition(boot["WINEESYNC"] == "1")
+        let marker = space.appending(path: ".vintide-genshin")
+        try Data().write(to: marker)
+        try GraphicsStore.configure(&env, args: launch, under: root)
+        precondition(env["WINEESYNC"] == boot["WINEESYNC"])
+        try fm.removeItem(at: marker)
         let checked = try SpaceStorage.checkedSpace("Test Space", under: root)
         precondition(checked.path == space.path)
         try fm.createSymbolicLink(at: root.appending(path: "Link"), withDestinationURL: space)

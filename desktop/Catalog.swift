@@ -47,6 +47,40 @@ struct SetupError: LocalizedError {
     init(_ text: String, retryable: Bool = true) { errorDescription = text; self.retryable = retryable }
 }
 
+// Wine services inherit stderr from the first registry probe and can keep
+// writing there after that probe exits. Use one anonymous file per launch.
+struct WineServiceLog {
+    let writer: FileHandle
+    private let reader: FileHandle
+
+    init() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try Data().write(to: url, options: .withoutOverwriting)
+        defer { try? FileManager.default.removeItem(at: url) }
+        writer = try FileHandle(forWritingTo: url)
+        reader = try FileHandle(forReadingFrom: url)
+    }
+
+    func markLaunch() -> UInt64 { (try? reader.seekToEnd()) ?? 0 }
+
+    func messages(since start: UInt64) -> String {
+        do {
+            let end = try reader.seekToEnd()
+            guard end > start else { return "" }
+            let limit: UInt64 = 65536
+            try reader.seek(toOffset: start)
+            var data = try reader.read(upToCount: Int(min(end - start, limit))) ?? Data()
+            if end - start > limit {
+                let tail = max(start + limit, end - limit)
+                if tail > start + limit { data.append(10) }
+                try reader.seek(toOffset: tail)
+                data.append(try reader.read(upToCount: Int(end - tail)) ?? Data())
+            }
+            return String(decoding: data, as: UTF8.self)
+        } catch { return "" }
+    }
+}
+
 // Only consider driver messages produced during this launch. The log may
 // persist across updates, be truncated, or not exist until the first failure.
 struct GenshinDriverLog {
@@ -92,6 +126,16 @@ struct GenshinDriverLog {
 }
 
 enum GenshinNetwork {
+    // Resolve the global dispatch host while Wine prepares the space. Wine
+    // uses the system resolver too. Never wait on DNS or override its answer.
+    static func prepareDispatch() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            var addresses: UnsafeMutablePointer<addrinfo>?
+            if getaddrinfo("dispatchosglobal.yuanshen.com", "443", nil, &addresses) == 0,
+               let addresses { freeaddrinfo(addresses) }
+        }
+    }
+
     // A local redirect is a troubleshooting clue, not proof that a required
     // endpoint is unreachable. Never modify the hosts file or retain its entries.
     static func hasLocalRedirect(_ hosts: String) -> Bool {
@@ -135,6 +179,11 @@ struct CommandError: LocalizedError {
     }
 
     var exitedWithFive: Bool { details.split(separator: "\n").first == "Exit status 5" }
+    var missingDriverLoader: Bool {
+        details.lowercased().split(whereSeparator: \.isNewline).contains {
+            $0.contains("hoyokprotect.sys") && $0.contains("wdfldr.sys") && $0.contains("not found")
+        }
+    }
     // Only report a loader error and a bare DLL name. Wine output can include
     // usernames, full paths and launch arguments.
     var launchCode: String {
@@ -149,14 +198,12 @@ struct CommandError: LocalizedError {
                 if missing == nil { missing = String(line[match]) }
             }
         }
-        let loaderMissing = report.contains("hoyokprotect.sys") && report.split(whereSeparator: \.isNewline)
-            .contains { $0.contains("wdfldr.sys") && $0.contains("not found") }
         var signals = [code]
         if let signal = driverFailure ?? Self.driverSignal(details) {
             signals.append(localized("Game driver failed to load"))
             if !signal.isEmpty { signals.append(signal) }
         }
-        if loaderMissing { signals.append("wdfldr.sys") }
+        if missingDriverLoader { signals.append("wdfldr.sys") }
         if let missing { signals.append(missing) }
         if report.contains("unhandled exception 0xc0000005") || report.contains("exception_access_violation")
             || report.contains("code=c0000005") { signals.append("0xC0000005") }
@@ -236,8 +283,34 @@ enum Launcher: String, CaseIterable, Identifiable {
         }
     }
 
-    static func prepareGenshin(in space: String, run: ([String]) async throws -> String,
+    // Wine's default Windows 10 profile can fail during global client startup.
+    // Match the profile across the dedicated space's helper processes. In the
+    // legacy shared Epic space, scope the change to the game executable.
+    static func prepareGenshinProfile(in space: String, standalone: Bool,
+                                      run: ([String]) async throws -> String) async throws {
+        let key = standalone ? #"HKCU\Software\Wine"# : #"HKCU\Software\Wine\AppDefaults\GenshinImpact.exe"#
+        let reg = ["exec", space, "reg"]
+        func ready() async throws -> Bool {
+            let output = try await run(reg + ["query", key, "/v", "Version"])
+            return output.lowercased().split(whereSeparator: \.isNewline).contains {
+                $0.split(whereSeparator: \.isWhitespace) == ["version", "reg_sz", "win11"]
+            }
+        }
+        if (try? await ready()) == true { return }
+        try Task.checkCancellation()
+        let failure = SetupError(localized("Couldn’t set up Windows 11 for Genshin Impact. Close apps in this space and try again."))
+        do {
+            _ = try await run(reg + ["add", key, "/v", "Version", "/t", "REG_SZ", "/d", "win11", "/f"])
+            guard try await ready() else { throw failure }
+        } catch {
+            try Task.checkCancellation()
+            throw failure
+        }
+    }
+
+    static func prepareGenshin(in space: String, standalone: Bool, run: ([String]) async throws -> String,
                                progress: (String) async -> Void) async throws {
+        try await prepareGenshinProfile(in: space, standalone: standalone, run: run)
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: folder) }
