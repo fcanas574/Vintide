@@ -1,0 +1,19 @@
+name: Monitor Alloy releases
+on:
+  schedule:
+    - cron: '37 12 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check the upstream tag and archive digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/FlakeIdea/alloy-engine/releases/latest > "$RUNNER_TEMP/alloy-release.json"
+          python3 engines/check.py "$RUNNER_TEMP/alloy-release.json" | tee -a "$GITHUB_STEP_SUMMARY"

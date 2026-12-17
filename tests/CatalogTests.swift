@@ -1,8 +1,17 @@
 import Foundation
+import CryptoKit
 
 @main
 struct CatalogTests {
     static func main() async throws {
+        let requested = "Forcing GfxDevice: Direct3D 12\r\n"
+        precondition(LiveRenderer.unity(requested) == nil)
+        precondition(LiveRenderer.unity("Version: Direct3D 12") == nil)
+        let header = "Direct3D:\r\n    Version:         Direct3D "
+        let dx11 = header + "11.0 [level 11.1]"
+        precondition(LiveRenderer.unity(dx11) == LiveRenderer(api: "DX11", fallback: false))
+        precondition(LiveRenderer.unity(requested + dx11) == LiveRenderer(api: "DX11", fallback: true))
+        precondition(LiveRenderer.unity(requested + header + "12 [level 11.1]") == LiveRenderer(api: "DX12", fallback: false))
         precondition(InstallerWindow(file: URL(filePath: "VC_redist.x86.exe"))?.title == "Visual C++ (32-bit)")
         precondition(InstallerWindow(file: URL(filePath: "VC_redist.x64.exe"))?.title == "Visual C++ (64-bit)")
         precondition(InstallerWindow(file: URL(filePath: "Epic.msi")) == nil)
@@ -48,10 +57,17 @@ struct CatalogTests {
         }
         precondition(engines(14, 5) == [.stable])
         precondition(engines(14, 6) == [.sikarugir, .stable])
-        precondition(engines(27) == [.sikarugir, .stable])
+        precondition(engines(26, 1) == [.sikarugir, .stable])
+        precondition(engines(26, 2) == [.sikarugir, .stable, .alloy])
+        precondition(engines(27) == [.sikarugir, .stable, .alloy])
+        precondition(!Engine.options(for: nil, engines: engines(27)).contains(.alloy))
+        precondition(!Engine.options(for: "Genshin Impact 2", engines: engines(27)).contains(.alloy))
+        precondition(!Engine.choices(on: .init(majorVersion: 27, minorVersion: 0, patchVersion: 0),
+                                     appleSilicon: false).contains(.alloy))
+        try await checkAlloy()
         precondition(engines(28).isEmpty)
-        precondition(Engine.options(for: Launcher.epic.rawValue, engines: engines(27)) == [.sikarugir, .wineDXVK])
-        precondition(Engine.options(for: Launcher.steam.rawValue, engines: engines(27)) == [.sikarugir, .stable])
+        precondition(Engine.options(for: Launcher.epic.rawValue, engines: engines(27)) == [.sikarugir, .wineDXVK, .alloy])
+        precondition(Engine.options(for: Launcher.steam.rawValue, engines: engines(27)) == [.sikarugir, .stable, .alloy])
         precondition(Engine.options(for: Launcher.epic.rawValue, engines: engines(28)).isEmpty)
         precondition(SetupPlan.suggested(for: .epic, details: nil, engines: [.stable])?.engine == .wineDXVK)
         precondition(Engine.stable.path != Engine.sikarugir.path)
@@ -155,6 +171,42 @@ struct CatalogTests {
             }
         }
         print("Catalog checks passed")
+    }
+
+    static func checkAlloy() async throws {
+        let feed = try Data(contentsOf: URL(filePath: "engines/alloy.json"))
+        let sig = try Data(contentsOf: URL(filePath: "engines/alloy.sig"))
+        let info = NSDictionary(contentsOfFile: "desktop/Info.plist")!
+        let key = Data(base64Encoded: info["SUPublicEDKey"] as! String)!
+        func validated(_ bytes: Data, major: Int = 27, minor: Int = 99) -> Alloy? {
+            try? Alloy.verified(bytes, signature: Data(base64Encoded: sig, options: .ignoreUnknownCharacters)!,
+                key: key, macOS: .init(majorVersion: major, minorVersion: minor, patchVersion: 0))
+        }
+        precondition(validated(feed)?.revision ?? 0 >= Alloy.baseline.revision)
+        precondition(validated(feed + Data([32])) == nil)
+        precondition(validated(feed, major: 26, minor: 1) == nil)
+        let signing = Curve25519.Signing.PrivateKey()
+        let candidate = Alloy(schema: 1, revision: 2, id: "dxmt-dx12-3.0.1-cx26.3-2",
+            sha256: String(repeating: "d", count: 64), bytes: 248343832, minimumMacOS: 26, minimumMinor: 2)
+        let payload = try JSONEncoder().encode(candidate)
+        let next = try Alloy.verified(payload, signature: signing.signature(for: payload),
+            key: signing.publicKey.rawRepresentation, macOS: .init(majorVersion: 27, minorVersion: 0, patchVersion: 0))
+        let advance = try Alloy.isNew(next, comparedTo: [.baseline])
+        let replay = try Alloy.isNew(.baseline, comparedTo: [next])
+        precondition(advance && !replay)
+        precondition(Alloy.selected(id: nil, versions: [.baseline, next]) == next)
+        precondition(Alloy.selected(id: Alloy.baseline.id, versions: [.baseline, next]) == .baseline)
+        precondition(Alloy.selected(id: "missing", versions: [next]) == next)
+
+        // A damaged archive must not create a selectable runtime or disturb an older version.
+        let root = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bad = root.appending(component: "invalid.tar.xz")
+        try Data("not the signed archive".utf8).write(to: bad)
+        let result = try? await next.install(report: { _, _ in }, local: bad, root: root)
+        let files = try FileManager.default.contentsOfDirectory(atPath: root.path)
+        precondition(result == nil && files == [bad.lastPathComponent])
     }
 
     static func checkGenshinProfile() async throws {
@@ -675,6 +727,11 @@ struct CatalogTests {
         precondition(apps[3].file == epic)
         precondition(apps[2].icon == game)
         precondition(apps[2].command(in: "A") == ["run", "A", steam.path, "-applaunch", "42"])
+        let mesa = LibraryApp(title: "Black Mesa", icon: nil, file: steam,
+                              launcher: .steam, arguments: ["-applaunch", "362890"])
+        precondition(mesa.command(in: "A") == ["run", "A", steam.path, "-applaunch", "362890",
+                                                "-oldgameui", "+m_rawinput", "1", "+m_filter", "0"])
+        precondition(apps[1].command(in: "A") == ["run", "A", steam.path])
         precondition(apps[3].command(in: "B") == ["exec", "B", "start",
             "com.epicgames.launcher://apps/C%3A%2FProgram%20Files%2FEpic%20Games%2FTown?action=launch&silent=true"])
     }
@@ -691,6 +748,27 @@ struct CatalogTests {
         let second = root.appending(path: "Second")
         try fm.createDirectory(at: second.appending(path: "drive_c"), withIntermediateDirectories: true)
         try Data().write(to: second.appending(path: ".vintide"))
+        try SpaceEngine.save(.alloy, for: "Test Space", under: root)
+        precondition(SpaceEngine.choice("Test Space", under: root) == .alloy)
+        let steamExe = space.appending(path: "drive_c/Program Files (x86)/Steam/steam.exe")
+        let megabonkDll = steamExe.deletingLastPathComponent().appending(path: "steamapps/common/Megabonk/d3d11.dll")
+        try fm.createDirectory(at: megabonkDll.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let dllBytes = Data("megabonk-helper".utf8)
+        try dllBytes.write(to: megabonkDll)
+        let megabonk = LibraryApp(title: "Megabonk", icon: nil, file: steamExe,
+                                  launcher: .steam, arguments: ["-applaunch", "3405340"])
+        precondition(megabonk.command(in: "Test Space", under: root) == ["run", "Test Space", steamExe.path, "-applaunch", "3405340"])
+        let receipt = space.appending(path: ".vintide-megabonk")
+        let digest = SHA256.hash(data: dllBytes).map { String(format: "%02x", $0) }.joined() + "\n"
+        try Data(digest.utf8).write(to: receipt)
+        precondition(megabonk.command(in: "Test Space", under: root) == ["run", "Test Space", steamExe.path, "-applaunch", "3405340", "-force-d3d12"])
+        try fm.removeItem(at: receipt)
+        precondition(megabonk.command(in: "Test Space", under: root) == ["run", "Test Space", steamExe.path, "-applaunch", "3405340"])
+        let guardMarker = space.appending(path: ".vintide-genshin")
+        try Data().write(to: guardMarker)
+        precondition(SpaceEngine.choice("Test Space", under: root) == nil)
+        precondition((try? SpaceEngine.save(.alloy, for: "Test Space", under: root)) == nil)
+        try fm.removeItem(at: guardMarker)
         try SpaceEngine.save(.stable, for: "Test Space", under: root)
         try SpaceEngine.save(.sikarugir, for: "Second", under: root)
         precondition(SpaceEngine.choice("Test Space", under: root) == .stable)

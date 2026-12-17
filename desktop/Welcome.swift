@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct Welcome: View {
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var scheme
+    @AppStorage("winePath") private var defaultWine = ""
     let spaces: [String]
     let installed: Set<Launcher>
     let initial: Launcher?
@@ -224,7 +225,7 @@ struct Welcome: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     evidence
-                    if needsDX12 {
+                    if needsDX12 && plan.engine != .alloy {
                         Label(DirectX12.advice, systemImage: "display").fixedSize(horizontal: false, vertical: true)
                     }
                     if Engine.available.isEmpty {
@@ -235,7 +236,9 @@ struct Welcome: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(customized ? "Your settings" : "Suggested for this Mac").font(.headline)
                             let download = plan.engine.installed ? localized("Engine installed") : localized("%@ engine download", plan.engine.size)
-                            if plan.engine == .wineDXVK {
+                            if plan.engine == .alloy {
+                                Text(verbatim: "Alloy · " + localized("Experimental · DirectX 11 & 12") + " · " + download)
+                            } else if plan.engine == .wineDXVK {
                                 Text(localized("%@ · %@", plan.engine.rawValue, download))
                             } else {
                                 Text(localized("%@ · %@ · %@", plan.engine.rawValue, plan.graphics.rawValue, download))
@@ -253,10 +256,10 @@ struct Welcome: View {
                                     customized = true
                                     plan.engine = value
                                     if value == .wineDXVK { plan.graphics = .dxvk }
-                                    else if value == .stable { plan.graphics = .standard }
+                                    else if value == .stable || value == .alloy { plan.graphics = .standard }
                                     else { plan.graphics = SetupPlan.suggested(for: launcher, details: details, needsDX12: needsDX12)?.graphics ?? .standard }
                                 })) {
-                                    ForEach(Engine.options(for: launcher?.rawValue)) { Text($0.rawValue).tag($0) }
+                                    ForEach(Engine.options(for: launcher?.rawValue).filter { $0 != .alloy || !defaultWine.isEmpty }) { Text($0.rawValue).tag($0) }
                                 }
                                 if plan.engine == .sikarugir {
                                     Picker("Graphics", selection: Binding(get: { plan.graphics }, set: { customized = true; plan.graphics = $0 })) {

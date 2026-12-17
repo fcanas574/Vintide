@@ -5,7 +5,7 @@ A native Mac app and Rust CLI for managing Wine bottles.</p>
 <p align="center">
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-36d6cf"></a>
 <img alt="macOS and Linux" src="https://img.shields.io/badge/macOS%20%2B%20Linux-193458">
-<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.8.6-ff936b"></a>
+<a href="https://github.com/fcanas574/Vintide/releases"><img alt="Preview downloads" src="https://img.shields.io/badge/preview-0.9.0-ff936b"></a>
 </p>
 <p align="center"><a href="#mac-app">Mac app</a> · <a href="#command-line">Command line</a> · <a href="PERFORMANCE.md">Benchmark</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
@@ -24,7 +24,7 @@ your user permissions, so only run software you trust.
 
 On macOS 13 or later, get the [Apple Silicon preview](https://github.com/fcanas574/Vintide/releases)
 or build from source with stable [Rust](https://rustup.rs/) and the Xcode command line tools.
-The preview is ad hoc signed and macOS may block it. Both downloads require Rosetta on Apple silicon.
+The preview is ad hoc signed and macOS may block it. The standard engines and Alloy require Rosetta on Apple silicon.
 [Apple ends general Rosetta support after macOS 27](https://developer.apple.com/news?id=w5ngl9k2).
 On Apple silicon running macOS 28 or later, Vintide hides these downloads. Running
 Windows apps there requires a compatible local build, which we haven't verified.
@@ -58,6 +58,22 @@ install the update or choose **Restart now** once your games and downloads
 finish. Turn off **Download updates automatically** to decide per version.
 Use **View release** for manual installation if macOS blocks replacement.
 Users on 0.8.0 or earlier need to install 0.8.1 or later manually once.
+
+### Alloy for DirectX 11 and 12 (experimental)
+
+On Apple silicon with macOS 26.2 through 27, quit the apps in a space and choose
+**Engine → Alloy**. Vintide downloads [Alloy](https://github.com/FlakeIdea/alloy-engine/releases)
+from its publisher (about 248 MB for the first version, 1.6 GB installed).
+It includes Wine 11 and its own DXMT graphics libraries. Start with a spare
+space. Changing engines can update Windows settings. Genshin spaces stay separate.
+
+**Settings → Alloy** controls daily checks independently of Vintide app updates.
+With automatic updates enabled, Vintide downloads reviewed, signed releases,
+checks the archive hash and tests Wine before switching idle spaces. You can
+also press **Check now** to fetch and apply an update. The version menu inside
+a space lets you pin an installed version or return to **Latest installed**.
+Older engines stay on disk. Selecting one changes the engine only and does
+not restore Windows settings, games or saves.
 
 ### Space settings
 

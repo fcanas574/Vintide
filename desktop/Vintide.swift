@@ -21,6 +21,9 @@ private func execute(_ args: [String], wine: String, creatingGenshin: Bool = fal
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:" + (env["PATH"] ?? "/usr/bin:/bin")
         if !wine.isEmpty { env["VINTIDE_WINE"] = wine }
+        if args.first == "create", wine == Engine.alloy.path {
+            env["WINEDLLOVERRIDES"] = "mscoree,mshtml="
+        }
         if wine == Engine.sikarugir.path {
             try GraphicsStore.configure(&env, args: args, creatingGenshin: creatingGenshin)
         }
@@ -76,6 +79,8 @@ private func execute(_ args: [String], wine: String, creatingGenshin: Bool = fal
 struct Vintide: App {
     @NSApplicationDelegateAdaptor(MouseMonitor.self) private var mouseMonitor
 
+    @StateObject private var alloyUpdates = AlloyUpdates()
+    @AppStorage(AlloyUpdates.automaticKey) private var automaticAlloy = true
     @StateObject private var installer = SignedUpdater()
     @AppStorage(SignedUpdater.downloadKey) private var autoDownload = true
     @StateObject private var updates = AppUpdates()
@@ -94,6 +99,7 @@ struct Vintide: App {
                     }
                 }
                 .environmentObject(installer)
+                .environmentObject(alloyUpdates)
                 .environment(\.locale, AppLanguage.locale(language))
                 .onChange(of: installer.stage) { if $0 == .ready { updates.dismissed = false } }
                 .onChange(of: updates.status) { status in
@@ -101,6 +107,9 @@ struct Vintide: App {
                 }
                 .onChange(of: autoDownload) { enabled in
                     if enabled, case .available(let version) = updates.status { installer.download(version) }
+                }
+                .task(id: automaticAlloy) {
+                    if automaticAlloy { await alloyUpdates.monitor() }
                 }
                 .task(id: automatic) {
                     if automatic { await updates.monitor() }
@@ -113,6 +122,7 @@ struct Vintide: App {
         Settings {
             AppSettings(updates: updates, automatic: $automatic, language: $language)
                 .environmentObject(installer)
+                .environmentObject(alloyUpdates)
                 .environment(\.locale, AppLanguage.locale(language))
                 .tint(.teal)
         }
@@ -120,6 +130,7 @@ struct Vintide: App {
 }
 
 struct Library: View {
+    @EnvironmentObject private var alloyUpdates: AlloyUpdates
     @EnvironmentObject private var updater: SignedUpdater
     private var working: Bool {
         activity != nil || running > 0 || setupTask != nil || epicSession.task != nil || genshinSession.task != nil
@@ -262,7 +273,7 @@ struct Library: View {
                 }.padding(.horizontal, 16).padding(.vertical, 10).floatingBar().padding(12)
             }
         }
-        .onChange(of: working) { updater.busy = $0 }
+        .onChange(of: working) { updater.busy = $0; alloyUpdates.busy = $0 }
         .task {
             defer { initialCheckFinished = true }
             await reload()
@@ -274,7 +285,7 @@ struct Library: View {
                 return
             }
             if wine.isEmpty && bottles.isEmpty {
-                if let installed = Engine.available.first(where: { $0.installed }) {
+                if let installed = Engine.options(for: nil).first(where: { $0.installed }) {
                     wine = installed.path
                 } else {
                     return
@@ -475,7 +486,8 @@ struct Library: View {
     }
 
     private func path(for space: String) -> String {
-        SpaceEngine.choice(space)?.path ?? wine
+        let choice = SpaceEngine.choice(space)
+        return choice == .alloy ? Alloy.selected(space).path : (choice?.path ?? wine)
     }
 
     private func welcome(_ launcher: Launcher? = nil) {
@@ -495,6 +507,7 @@ struct Library: View {
         let options = Engine.options(for: space)
         let current = space.map(path(for:)) ?? wine
         engine = options.first(where: { $0.path == current }) ?? options.first ?? .stable
+        if let space, options.contains(.alloy), SpaceEngine.choice(space) == .alloy { engine = .alloy }
         if current == Engine.stable.path && options.contains(.wineDXVK) { engine = .wineDXVK }
         setup = true
     }
@@ -517,7 +530,9 @@ struct Library: View {
                     }.pickerStyle(.segmented).labelsHidden().disabled(activity != nil)
                 }
                 VStack(spacing: 5) {
-                    if engine != .wineDXVK {
+                    if engine == .alloy {
+                        Text("Experimental · DirectX 11 & 12").font(.headline)
+                    } else if engine != .wineDXVK {
                         Text(engine == .sikarugir ? localized("Wine 10 for games") : localized("Wine 11 for everyday apps")).font(.headline)
                     }
                     Text(engine.installed ? localized("Already on this Mac") : localized("%@ · %@ download", engine.rawValue, engine.size))
@@ -586,7 +601,7 @@ struct Library: View {
                     }
                     wine = path
                 }
-                if !engineReady && wine.isEmpty { wine = engine == .wineDXVK ? Engine.stable.path : path }
+                if !engineReady && wine.isEmpty && engine != .alloy { wine = engine == .wineDXVK ? Engine.stable.path : path }
                 engineReady = true
                 setup = false
             } catch { setupMessage = Task.isCancelled ? "" : error.localizedDescription }
@@ -853,6 +868,25 @@ struct Library: View {
         }
     }
 
+    private func alloyVersions(_ space: String) -> some View {
+        let versions = Alloy.installed
+        let pinned = UserDefaults.standard.string(forKey: Alloy.pinKey(space))
+        let pin = versions.first { $0.id == pinned }?.id
+        return Menu {
+            Picker("Alloy", selection: Binding(get: { pin ?? "" }, set: { id in
+                Task {
+                    do { try await alloyUpdates.select(Alloy.installed.first { $0.id == id }, space: space) }
+                    catch { notice = error.localizedDescription }
+                }
+            })) {
+                Text("Latest installed").tag("")
+                ForEach(versions, id: \.id) { Text(verbatim: $0.title).tag($0.id) }
+            }
+        } label: {
+            Label(Alloy.selected(id: pin, versions: versions).title, systemImage: pin == nil ? "arrow.triangle.2.circlepath" : "pin")
+        }.fixedSize().disabled(working || alloyUpdates.checking)
+    }
+
     private var newBottle: some View {
         Button { if engineReady { fileAfterCreate = nil; name = ""; creating = true } else { showSetup() } } label: {
             Label("New Space", systemImage: "plus.circle")
@@ -926,7 +960,9 @@ struct Library: View {
                         Image(systemName: "chevron.down").font(.caption)
                     }
                 }.actionStyle().disabled(activity != nil || running > 0)
-                if path(for: bottle) == Engine.sikarugir.path {
+                if SpaceEngine.choice(bottle) == .alloy {
+                    alloyVersions(bottle)
+                } else if path(for: bottle) == Engine.sikarugir.path {
                     Button { graphicsTarget = GraphicsTarget(space: bottle) } label: {
                         HStack {
                             Label("Graphics", systemImage: "display")
@@ -936,6 +972,7 @@ struct Library: View {
                     }.actionStyle().help("Choose graphics for this space")
                 }
             }
+            if Alloy.permitted(bottle) { LiveRendererView(space: bottle).id(bottle) }
             if bottle == EpicLibrary.space, !showAllFiles {
                 HStack {
                     Picker("Epic Library", selection: $showEpicGames) {
@@ -1069,7 +1106,7 @@ struct Library: View {
     private func runApp(_ request: LaunchRequest, with installers: [NearbyInstaller], game: LibraryApp? = nil) {
         let title = game?.title ?? request.app.deletingPathExtension().lastPathComponent
         let steamID = game?.launcher == .steam ? game?.arguments.last.flatMap { UInt32($0) } : nil
-        if DirectX12.requires(title, steamID: steamID),
+        if DirectX12.requires(title, steamID: steamID), SpaceEngine.choice(request.space) != .alloy,
            path(for: request.space) != Engine.sikarugir.path || GraphicsStore.selected(request.space) != .d3dMetal {
             graphicsWarning = (request.space, { startApp(request, with: installers, game: game) })
             return

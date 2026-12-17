@@ -8,20 +8,24 @@ enum SpaceEngine {
               attributes[.type] as? FileAttributeType == .typeRegular,
               let size = attributes[.size] as? Int, size < 64,
               let value = try? String(contentsOf: file, encoding: .utf8) else { return nil }
-        return Engine(rawValue: value)
+        let engine = Engine(rawValue: value)
+        if engine == .alloy && !Alloy.permitted(space, under: root) { return nil }
+        return engine
     }
 
     // A game can outlive its parent command.
     // Wait only on this prefix. The timeout stops the waiter, never the server.
     static func requireIdle(_ space: String, under root: URL = SpaceStorage.root) async throws {
         let folder = try SpaceStorage.checkedSpace(space, under: root)
-        guard let probe = Engine.allCases.first(where: { $0.installed }) else { return }
+        let current = choice(space, under: root)
+        let path = current == .alloy && Engine.alloy.installed ? Alloy.selected(space).path : nil
+        guard let binary = path ?? Engine.allCases.first(where: { $0.installed })?.path else { return }
         let waiter = Process()
-        waiter.executableURL = URL(filePath: probe.path).deletingLastPathComponent().appending(path: "wineserver")
+        waiter.executableURL = URL(filePath: binary).deletingLastPathComponent().appending(path: "wineserver")
         waiter.arguments = ["-w"]
         var env = ProcessInfo.processInfo.environment
         env["WINEPREFIX"] = folder.path
-        if probe == .sikarugir { env["DYLD_LIBRARY_PATH"] = Engine.libraries(in: probe.directory) }
+        if binary == Engine.sikarugir.path { env["DYLD_LIBRARY_PATH"] = Engine.libraries(in: Engine.sikarugir.directory) }
         waiter.environment = env
         waiter.standardOutput = FileHandle.nullDevice
         waiter.standardError = FileHandle.nullDevice
@@ -39,6 +43,9 @@ enum SpaceEngine {
     }
 
     static func save(_ engine: Engine?, for space: String, under root: URL = SpaceStorage.root) throws {
+        if engine == .alloy && !Alloy.permitted(space, under: root) {
+            throw SetupError(localized("This folder isn’t a Vintide space."))
+        }
         let file = try SpaceStorage.checkedSpace(space, under: root).appending(path: ".vintide-engine")
         try Data((engine?.rawValue ?? "").utf8).write(to: file, options: .atomic)
     }

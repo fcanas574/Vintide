@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 struct LibraryApp: Identifiable, Sendable {
     let title: String
@@ -10,9 +11,29 @@ struct LibraryApp: Identifiable, Sendable {
     var service: String? { launcher.map { $0 == .epic ? "Epic" : "Steam" } }
     var id: String { file.path + "\n" + arguments.joined(separator: "\n") }
 
-    func command(in space: String) -> [String] {
+    func command(in space: String, under folder: URL = SpaceStorage.root) -> [String] {
         if launcher == .epic { return ["exec", space, "start"] + arguments }
-        return ["run", space, file.path] + arguments
+        var command = ["run", space, file.path] + arguments
+        // Black Mesa's newer menu can render without text under WineD3D.
+        // Keep the Steam ID last in arguments for graphics detection.
+        if launcher == .steam, arguments == ["-applaunch", "362890"] {
+            command += ["-oldgameui", "+m_rawinput", "1", "+m_filter", "0"]
+        }
+        // Only opt in when the local Alloy helper still matches its install receipt.
+        if launcher == .steam, arguments == ["-applaunch", "3405340"],
+           SpaceEngine.choice(space, under: folder) == .alloy, Alloy.permitted(space, under: folder),
+           let root = try? SpaceStorage.checkedSpace(space, under: folder),
+           let receipt = (try? String(contentsOf: root.appending(path: ".vintide-megabonk"), encoding: .utf8))?
+               .trimmingCharacters(in: .whitespacesAndNewlines) {
+            let dll = file.deletingLastPathComponent().appending(path: "steamapps/common/Megabonk/d3d11.dll")
+            if let info = try? dll.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+               info.isRegularFile == true, (info.fileSize ?? Int.max) < 65536,
+               let data = try? Data(contentsOf: dll),
+               SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == receipt {
+                command.append("-force-d3d12")
+            }
+        }
+        return command
     }
 
     static func plain(_ file: URL) -> Self {

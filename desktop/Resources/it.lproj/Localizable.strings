@@ -391,3 +391,10 @@
 "Use space engine" = "Usa il motore dello spazio";
 "Download Wine ARM64 and DXMT (139 MB) from YAAGL? Vintide will reuse your game files and install Visual C++ separately." = "Scaricare Wine ARM64 e DXMT (139 MB) da YAAGL? Vintide riutilizzerà i file del gioco e installerà Visual C++ separatamente.";
 "Experimental ARM64 mode uses DXMT in a separate profile. One player reported a steady 60 FPS on an M5. Performance may vary." = "La modalità ARM64 sperimentale usa DXMT in un profilo separato. Un giocatore ha segnalato 60 FPS stabili su un M5. Le prestazioni possono variare.";
+
+"Alloy" = "Alloy";
+"Automatically update Alloy" = "Aggiorna Alloy automaticamente";
+"Checks daily and updates idle spaces. Choose a version in a space to keep it." = "Controlla ogni giorno e aggiorna gli spazi inattivi. Scegli una versione in uno spazio per mantenerla.";
+"Experimental · DirectX 11 & 12" = "Sperimentale · DirectX 11 e 12";
+"Latest installed" = "Ultima versione installata";
+"Quit games to finish updating Alloy." = "Chiudi i giochi per completare l’aggiornamento di Alloy.";

@@ -21,7 +21,7 @@ jobs:
           cargo clippy --manifest-path desktop/sophon/Cargo.toml --target-dir target --release --locked --all-targets -- -D warnings
           cargo test --manifest-path desktop/sophon/Cargo.toml --target-dir target --release --locked
           bash desktop/build.sh
-          swiftc -parse-as-library desktop/Catalog.swift desktop/Runtime.swift desktop/Spaces.swift desktop/Graphics.swift desktop/MouseRecovery.swift desktop/AppLibrary.swift desktop/InstallerWindow.swift desktop/Compatibility.swift desktop/GameStores.swift desktop/SetupPlan.swift desktop/Localization.swift desktop/AppUpdates.swift desktop/EpicLibrary.swift desktop/EpicAchievements.swift tests/CatalogTests.swift -o target/test-catalog
+          swiftc -parse-as-library desktop/Catalog.swift desktop/Runtime.swift desktop/Alloy.swift desktop/LiveRenderer.swift desktop/Spaces.swift desktop/Graphics.swift desktop/MouseRecovery.swift desktop/AppLibrary.swift desktop/InstallerWindow.swift desktop/Compatibility.swift desktop/GameStores.swift desktop/SetupPlan.swift desktop/Localization.swift desktop/AppUpdates.swift desktop/EpicLibrary.swift desktop/EpicAchievements.swift tests/CatalogTests.swift -o target/test-catalog
           target/test-catalog
       - if: runner.os == 'Linux'
         run: |

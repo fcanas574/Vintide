@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct AppSettings: View {
+    @EnvironmentObject private var alloy: AlloyUpdates
+    @AppStorage(AlloyUpdates.automaticKey) private var automaticAlloy = true
     @EnvironmentObject private var installer: SignedUpdater
     @AppStorage(SignedUpdater.downloadKey) private var autoDownload = true
     @ObservedObject var updates: AppUpdates
@@ -41,14 +43,32 @@ struct AppSettings: View {
                 case .available(let version): ReleaseLink(version: version)
                 }
             }
+            if Engine.available.contains(.alloy) {
+                Section("Alloy") {
+                    Toggle("Automatically update Alloy", isOn: $automaticAlloy)
+                    Text("Checks daily and updates idle spaces. Choose a version in a space to keep it.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if Engine.alloy.installed {
+                        HStack {
+                            if alloy.checking { ProgressView().controlSize(.small) }
+                            Text(alloy.status.isEmpty ? Alloy.current.title : alloy.status)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Check now") { Task { await alloy.check() } }.disabled(alloy.checking)
+                        }
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 530, height: 440)
+        .frame(width: 530, height: 560)
     }
 }
 
 struct ReleaseLink: View {
     @Environment(\.locale) private var locale
+    @EnvironmentObject private var alloy: AlloyUpdates
+    @AppStorage(AlloyUpdates.automaticKey) private var automaticAlloy = true
     @EnvironmentObject private var installer: SignedUpdater
     @State private var showDetails = false
     let version: String

@@ -407,7 +407,7 @@ struct EpicInstallReview: View {
                     Text("Download size unavailable. Try again later.").foregroundStyle(.orange)
                 }
             }
-            if DirectX12.requires(game.title) {
+            if DirectX12.requires(game.title) && SpaceEngine.choice(library.spaceName) != .alloy {
                 Label(DirectX12.advice, systemImage: "display").fixedSize(horizontal: false, vertical: true)
             }
             if insufficient {

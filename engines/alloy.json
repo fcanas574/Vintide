@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "id": "dxmt-dx12-3.0.1-cx26.3-1",
+  "sha256": "ca3040987fbee224fc32a6ac15e51b3e2fc1d667860ac7fb91c1c805fb4c48ec",
+  "bytes": 248343832,
+  "minimumMacOS": 26,
+  "minimumMinor": 2
+}

@@ -17,6 +17,7 @@ enum Engine: String, CaseIterable, Identifiable {
     case sikarugir = "Sikarugir"
     case stable = "Wine Stable"
     case wineDXVK = "Wine 11 + DXVK"
+    case alloy = "Alloy"
     var id: String { rawValue }
 
     static func choices(on version: OperatingSystemVersion, appleSilicon: Bool) -> [Engine] {
@@ -24,7 +25,8 @@ enum Engine: String, CaseIterable, Identifiable {
         if version.majorVersion < 14 || (version.majorVersion == 14 && version.minorVersion < 6) {
             return [.stable]
         }
-        return [.sikarugir, .stable]
+        return appleSilicon && (version.majorVersion, version.minorVersion) >= (26, 2)
+            ? [.sikarugir, .stable, .alloy] : [.sikarugir, .stable]
     }
 
     static var available: [Engine] {
@@ -37,12 +39,14 @@ enum Engine: String, CaseIterable, Identifiable {
     }
 
     static func options(for space: String?, engines: [Engine] = available) -> [Engine] {
+        let engines = engines.filter { $0 != .alloy || Alloy.permitted(space) }
         guard space == Launcher.epic.rawValue else { return engines }
         return engines.map { $0 == .stable ? .wineDXVK : $0 }
     }
 
     private var version: String {
         switch self {
+        case .alloy: return Alloy.current.folder
         case .stable: return "11.0_1"
         case .sikarugir: return "sikarugir-10.0_8"
         case .wineDXVK: return "wine-11.0_1-dxvk-1.10.3-r1"
@@ -50,26 +54,29 @@ enum Engine: String, CaseIterable, Identifiable {
     }
     private var archive: URL {
         switch self {
+        case .alloy: return Alloy.current.url
         case .stable, .wineDXVK: return URL(string: "https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.0_1/wine-stable-11.0_1-macos-x64.tar.xz")!
         case .sikarugir: return URL(string: "https://github.com/Sikarugir-App/Engines/releases/download/v1.0/WS12WineSikarugir10.0_8.tar.xz")!
         }
     }
     private var checksum: String {
-        self != .sikarugir ? "b50dc50ec7f41d58b115a6b685d4d1315ba3c797bd3aa0f49213f2703cb82388"
+        if self == .alloy { return Alloy.current.sha256 }
+        return self != .sikarugir ? "b50dc50ec7f41d58b115a6b685d4d1315ba3c797bd3aa0f49213f2703cb82388"
             : "2a6bcf2a3bf13cddf825599b6bc1e3659cbf71e1282c6d77141a92f6ac8d4c68"
     }
-    private static let root = URL.applicationSupportDirectory
+    static let root = URL.applicationSupportDirectory
         .appending(path: "Vintide/Runtimes", directoryHint: .isDirectory)
     private var executable: String {
         switch self {
         case .stable: return "Wine Stable.app/Contents/Resources/wine/bin/wine"
-        case .wineDXVK: return "wine/bin/wine"
+        case .wineDXVK, .alloy: return "wine/bin/wine"
         case .sikarugir: return "wswine.bundle/bin/wine"
         }
     }
     var path: String { Self.root.appending(path: version).appending(path: executable).path }
     var installed: Bool { FileManager.default.isExecutableFile(atPath: path) }
     var size: String {
+        if self == .alloy { return Alloy.current.size }
         if self == .wineDXVK { return Engine.stable.installed ? "3 MB" : "188 MB" }
         return self == .stable ? "185 MB" : "260 MB"
     }
@@ -92,6 +99,7 @@ enum Engine: String, CaseIterable, Identifiable {
     func install(report: @escaping Report) async throws -> String {
         let files = FileManager.default
         guard Self.available.contains(self == .wineDXVK ? .stable : self) else { throw Failure(localized("This engine needs a different macOS version.")) }
+        if self == .alloy { return try await Alloy.current.install(report: report) }
         if installed {
             try checkWine(in: directory)
             return path
@@ -141,17 +149,23 @@ enum Engine: String, CaseIterable, Identifiable {
         else { throw SetupError(localized("Couldn’t prepare Wine 11 graphics. Try again.")) }
     }
 
-    private func unpack(_ archive: URL, digest: String, into stage: URL, report: @escaping Report, member: String? = nil) async throws {
+    func unpack(_ archive: URL, digest: String, into stage: URL, report: @escaping Report, member: String? = nil, local: URL? = nil) async throws {
         let files = FileManager.default
         let part = member != nil ? localized("support files (2 of 2)") : (self == .sikarugir ? localized("Sikarugir (1 of 2)") : rawValue)
         let label = localized("Downloading %@", part)
         report(label, nil)
         let delegate = DownloadObserver { task in report(label, task) }
-        let (file, response) = try await URLSession.shared.download(from: archive, delegate: delegate)
-        defer { try? files.removeItem(at: file) }
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw Failure(localized("%@ is unavailable. Try again or choose another engine.", rawValue))
+        let file: URL
+        if let local { file = local }
+        else {
+            let (temp, response) = try await URLSession.shared.download(from: archive, delegate: delegate)
+            guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.scheme == "https" else {
+                try? files.removeItem(at: temp)
+                throw Failure(localized("%@ is unavailable. Try again or choose another engine.", rawValue))
+            }
+            file = temp
         }
+        defer { if local == nil { try? files.removeItem(at: file) } }
         report(localized("Verifying %@…", part), nil)
         try verify(file, digest: digest)
         try Task.checkCancellation()
@@ -180,7 +194,7 @@ enum Engine: String, CaseIterable, Identifiable {
         }
     }
 
-    private func checkWine(in folder: URL) throws {
+    func checkWine(in folder: URL) throws {
         let binary = folder.appending(path: executable)
         try probe(binary, in: folder)
         try probe(binary.deletingLastPathComponent().appending(path: "wineserver"), in: folder)

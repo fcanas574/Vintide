@@ -33,7 +33,7 @@ final class MouseMonitor: NSObject, NSApplicationDelegate {
         guard let executable = app.executableURL?.standardizedFileURL.path else { return false }
         let configured = UserDefaults.standard.string(forKey: "winePath") ?? ""
         return executable == GraphicsStore.executable.path || executable == configured ||
-            Engine.allCases.contains { $0.path == executable }
+            Engine.allCases.contains { $0.path == executable } || Alloy.installed.contains { $0.path == executable }
     }
 
     private func isLauncher(_ app: NSRunningApplication) -> Bool {
