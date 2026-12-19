@@ -56,9 +56,12 @@ struct CatalogTests {
 
         Engine.patchWineCoreAudio(in: coreAudio)
         fixture = Array(try Data(contentsOf: coreAudio))
-        let patched = Data(fixture).range(of: Data("auouahal".utf8)) != nil
-        let remainingDefault = Data(fixture).range(of: Data("auoudef ".utf8)) != nil
-        precondition(patched && remainingDefault)
+        var expectedFixture = Array("prefix".utf8)
+        expectedFixture.append(contentsOf: "auouahal".utf8)
+        expectedFixture.append(contentsOf: "middle".utf8)
+        expectedFixture.append(contentsOf: "auoudef ".utf8)
+        expectedFixture.append(contentsOf: "suffix".utf8)
+        precondition(fixture == expectedFixture)
 
         let patchedBytes = fixture
         Engine.patchWineCoreAudio(in: coreAudio)
