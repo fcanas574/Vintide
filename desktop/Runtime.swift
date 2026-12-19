@@ -94,6 +94,49 @@ enum Engine: String, CaseIterable, Identifiable {
 
     var directory: URL { Self.root.appending(path: version) }
 
+    static func patchWineCoreAudio(in binary: URL) {
+        guard FileManager.default.isReadableFile(atPath: binary.path),
+              let original = try? Data(contentsOf: binary)
+        else { return }
+
+        let defaultBytes = Array("auoudef ".utf8)
+        let halOutputBytes = Array("auouahal".utf8)
+        var bytes = Array(original)
+
+        guard !contains(bytes, halOutputBytes),
+              let first = firstRange(in: bytes, defaultBytes)
+        else { return }
+
+        bytes.replaceSubrange(first, with: halOutputBytes)
+        guard (try? Data(bytes).write(to: binary, options: .atomic)) != nil else { return }
+
+        let sign = Process()
+        sign.executableURL = URL(filePath: "/usr/bin/codesign")
+        sign.arguments = ["--force", "--sign", "-", binary.path]
+        do {
+            try sign.run()
+            sign.waitUntilExit()
+        } catch {
+            return
+        }
+        guard sign.terminationStatus == 0 else { return }
+    }
+
+    private static func contains(_ bytes: [UInt8], _ candidate: [UInt8]) -> Bool {
+        firstRange(in: bytes, candidate) != nil
+    }
+
+    private static func firstRange(in bytes: [UInt8], _ candidate: [UInt8])
+        -> Range<Int>? {
+        guard candidate.count <= bytes.count else { return nil }
+        for index in 0...(bytes.count - candidate.count) {
+            if Array(bytes[index..<(index + candidate.count)]) == candidate {
+                return index..<(index + candidate.count)
+            }
+        }
+        return nil
+    }
+
     typealias Report = @Sendable (String, URLSessionTask?) -> Void
 
     func install(report: @escaping Report) async throws -> String {
@@ -195,6 +238,10 @@ enum Engine: String, CaseIterable, Identifiable {
     }
 
     func checkWine(in folder: URL) throws {
+        if self == .sikarugir {
+            Self.patchWineCoreAudio(in: folder.appending(path:
+                "wswine.bundle/lib/wine/x86_64-unix/winecoreaudio.so"))
+        }
         let binary = folder.appending(path: executable)
         try probe(binary, in: folder)
         try probe(binary.deletingLastPathComponent().appending(path: "wineserver"), in: folder)

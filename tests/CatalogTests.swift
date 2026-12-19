@@ -42,6 +42,36 @@ struct CatalogTests {
         precondition(!CommandError(details: "hoyokprotect.sys\nother wdfldr.sys not found").missingDriverLoader)
         precondition(GenshinNetwork.hasLocalRedirect("127.0.0.1 localhost game.hoyoverse.com"))
         precondition(!GenshinNetwork.hasLocalRedirect("# 0.0.0.0 mihoyo.com\n127.0.0.1 notmihoyo.com"))
+        let coreAudioFolder = FileManager.default.temporaryDirectory
+            .appending(path: "vintide-coreaudio-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: coreAudioFolder,
+            withIntermediateDirectories: true)
+        let coreAudio = coreAudioFolder.appending(path: "winecoreaudio.so")
+        var fixture = Array("prefix".utf8)
+        fixture.append(contentsOf: "auoudef ".utf8)
+        fixture.append(contentsOf: "middle".utf8)
+        fixture.append(contentsOf: "auoudef ".utf8)
+        fixture.append(contentsOf: "suffix".utf8)
+        try Data(fixture).write(to: coreAudio)
+
+        Engine.patchWineCoreAudio(in: coreAudio)
+        fixture = Array(try Data(contentsOf: coreAudio))
+        var expectedFixture = Array("prefix".utf8)
+        expectedFixture.append(contentsOf: "auouahal".utf8)
+        expectedFixture.append(contentsOf: "middle".utf8)
+        expectedFixture.append(contentsOf: "auoudef ".utf8)
+        expectedFixture.append(contentsOf: "suffix".utf8)
+        precondition(fixture == expectedFixture)
+
+        let patchedBytes = fixture
+        Engine.patchWineCoreAudio(in: coreAudio)
+        let reread = try Data(contentsOf: coreAudio)
+        precondition(Array(reread) == patchedBytes)
+
+        let missingCoreAudio = coreAudioFolder.appending(path: "missing-winecoreaudio.so")
+        Engine.patchWineCoreAudio(in: missingCoreAudio)
+        precondition(!FileManager.default.fileExists(atPath: missingCoreAudio.path))
+        try FileManager.default.removeItem(at: coreAudioFolder)
         try await checkAppUpdates()
         try await checkSpaceFiles()
         try checkLibrary()

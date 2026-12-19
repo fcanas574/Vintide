@@ -69,6 +69,13 @@ enum GraphicsStore {
     static func configure(_ environment: inout [String: String], args: [String],
                           under root: URL = SpaceStorage.root, creatingGenshin: Bool = false) throws {
         let mode = layer(for: args, under: root)
+        if mode == .dxmt {
+            Engine.patchWineCoreAudio(in: directory.appending(path:
+                "wswine.bundle/lib/wine/x86_64-unix/winecoreaudio.so"))
+        } else if mode == .d3dMetal {
+            Engine.patchWineCoreAudio(in: apple.appending(path:
+                "wine/x86_64-unix/winecoreaudio.so"))
+        }
         for key in ["WINEDLLPATH_DXVK", "WINEDLLPATH_DXMT", "WINEDLLPATH_D3DMETAL", "CX_APPLEGPTK_LIBD3DSHARED_PATH", "VK_DRIVER_FILES"] {
             environment.removeValue(forKey: key)
         }
@@ -188,6 +195,8 @@ enum GraphicsStore {
                 try files.createSymbolicLink(atPath: unix.appending(component: name + ".so").path,
                                              withDestinationPath: "../../external/libd3dshared.dylib")
             }
+            Engine.patchWineCoreAudio(in: build.appending(path:
+                "wine/x86_64-unix/winecoreaudio.so"))
         }
         if files.fileExists(atPath: target.path) {
             _ = try files.replaceItemAt(target, withItemAt: build)
@@ -221,5 +230,7 @@ enum GraphicsStore {
             try files.moveItem(at: stage.appending(path: "v0.81/" + component), to: target)
         }
         try files.moveItem(at: build, to: directory)
+        Engine.patchWineCoreAudio(in: directory.appending(path:
+            "wswine.bundle/lib/wine/x86_64-unix/winecoreaudio.so"))
     }
 }
