@@ -62,11 +62,12 @@ struct CatalogTests {
 
         let patchedBytes = fixture
         Engine.patchWineCoreAudio(in: coreAudio)
-        precondition(Array(try Data(contentsOf: coreAudio)) == patchedBytes)
+        let reread = try Data(contentsOf: coreAudio)
+        precondition(Array(reread) == patchedBytes)
 
-        let missing = coreAudioFolder.appending(path: "missing-winecoreaudio.so")
-        Engine.patchWineCoreAudio(in: missing)
-        precondition(!FileManager.default.fileExists(atPath: missing.path))
+        let missingCoreAudio = coreAudioFolder.appending(path: "missing-winecoreaudio.so")
+        Engine.patchWineCoreAudio(in: missingCoreAudio)
+        precondition(!FileManager.default.fileExists(atPath: missingCoreAudio.path))
         try FileManager.default.removeItem(at: coreAudioFolder)
         try await checkAppUpdates()
         try await checkSpaceFiles()
