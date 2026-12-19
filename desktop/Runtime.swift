@@ -238,6 +238,10 @@ enum Engine: String, CaseIterable, Identifiable {
     }
 
     func checkWine(in folder: URL) throws {
+        if self == .sikarugir {
+            Self.patchWineCoreAudio(in: folder.appending(path:
+                "wswine.bundle/lib/wine/x86_64-unix/winecoreaudio.so"))
+        }
         let binary = folder.appending(path: executable)
         try probe(binary, in: folder)
         try probe(binary.deletingLastPathComponent().appending(path: "wineserver"), in: folder)
