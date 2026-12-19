@@ -69,21 +69,20 @@ enum GraphicsStore {
     static func configure(_ environment: inout [String: String], args: [String],
                           under root: URL = SpaceStorage.root, creatingGenshin: Bool = false) throws {
         let mode = layer(for: args, under: root)
-        if mode == .dxmt {
-            Engine.patchWineCoreAudio(in: directory.appending(path:
-                "wswine.bundle/lib/wine/x86_64-unix/winecoreaudio.so"))
-        } else if mode == .d3dMetal {
-            Engine.patchWineCoreAudio(in: apple.appending(path:
-                "wine/x86_64-unix/winecoreaudio.so"))
-        }
+        // D3DMetal and DXVK overlay graphics DLLs on the base Wine runtime.
+        let wineRoot = mode == .dxmt ? directory : engine.directory
         for key in ["WINEDLLPATH_DXVK", "WINEDLLPATH_DXMT", "WINEDLLPATH_D3DMETAL", "CX_APPLEGPTK_LIBD3DSHARED_PATH", "VK_DRIVER_FILES"] {
             environment.removeValue(forKey: key)
         }
         environment["VINTIDE_WINE"] = engine.path
         environment["VINTIDE_ENGINE_LIBS"] = Engine.libraries(in: engine.directory,
-            wineRoot: mode == .dxmt ? directory : engine.directory)
+            wineRoot: wineRoot)
         guard mode.available, ready(mode) else {
             throw SetupError(localized("Open Graphics in this space and set up %@ again or choose another option.", mode.rawValue))
+        }
+        if root == SpaceStorage.root {
+            Engine.patchWineCoreAudio(in: wineRoot.appending(path:
+                "wswine.bundle/lib/wine/x86_64-unix/winecoreaudio.so"))
         }
         switch mode {
         case .standard: break
@@ -195,8 +194,6 @@ enum GraphicsStore {
                 try files.createSymbolicLink(atPath: unix.appending(component: name + ".so").path,
                                              withDestinationPath: "../../external/libd3dshared.dylib")
             }
-            Engine.patchWineCoreAudio(in: build.appending(path:
-                "wine/x86_64-unix/winecoreaudio.so"))
         }
         if files.fileExists(atPath: target.path) {
             _ = try files.replaceItemAt(target, withItemAt: build)

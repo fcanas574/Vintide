@@ -94,47 +94,47 @@ enum Engine: String, CaseIterable, Identifiable {
 
     var directory: URL { Self.root.appending(path: version) }
 
+    // Sikarugir 10.0_8: movabs 'auou'/'def ', store the descriptor,
+    // then set manufacturer 'appl'. Each FourCC is little-endian on disk.
+    // The MIDI synth uses the same immediate but a different store.
+    static func halAudioDriver(_ original: Data) -> Data? {
+        let instruction = Data([0x48, 0xb8]) + Data("uoua fed".utf8)
+            + Data([0x48, 0x89, 0x45, 0xd0, 0xc7, 0x45, 0xd8]) + Data("lppa".utf8)
+        guard let match = original.range(of: instruction),
+              original.range(of: instruction, in: match.upperBound..<original.endIndex) == nil
+        else { return nil }
+        var result = original
+        let subtype = match.lowerBound + 6
+        result.replaceSubrange(subtype..<(subtype + 4), with: "laha".utf8)
+        return result
+    }
+
     static func patchWineCoreAudio(in binary: URL) {
-        guard FileManager.default.isReadableFile(atPath: binary.path),
-              let original = try? Data(contentsOf: binary)
-        else { return }
-
-        let defaultBytes = Array("auoudef ".utf8)
-        let halOutputBytes = Array("auouahal".utf8)
-        var bytes = Array(original)
-
-        guard !contains(bytes, halOutputBytes),
-              let first = firstRange(in: bytes, defaultBytes)
-        else { return }
-
-        bytes.replaceSubrange(first, with: halOutputBytes)
-        guard (try? Data(bytes).write(to: binary, options: .atomic)) != nil else { return }
-
-        let sign = Process()
-        sign.executableURL = URL(filePath: "/usr/bin/codesign")
-        sign.arguments = ["--force", "--sign", "-", binary.path]
+        let files = FileManager.default
+        guard files.fileExists(atPath: binary.path) else { return }
         do {
-            try sign.run()
-            sign.waitUntilExit()
-        } catch {
-            return
-        }
-        guard sign.terminationStatus == 0 else { return }
-    }
-
-    private static func contains(_ bytes: [UInt8], _ candidate: [UInt8]) -> Bool {
-        firstRange(in: bytes, candidate) != nil
-    }
-
-    private static func firstRange(in bytes: [UInt8], _ candidate: [UInt8])
-        -> Range<Int>? {
-        guard candidate.count <= bytes.count else { return nil }
-        for index in 0...(bytes.count - candidate.count) {
-            if Array(bytes[index..<(index + candidate.count)]) == candidate {
-                return index..<(index + candidate.count)
+            guard let patched = halAudioDriver(try Data(contentsOf: binary)) else { return }
+            // Never replace the working driver if signing or verification fails.
+            let stage = binary.deletingLastPathComponent()
+                .appending(path: ".winecoreaudio-\(UUID().uuidString).so")
+            try files.copyItem(at: binary, to: stage)
+            defer { try? files.removeItem(at: stage) }
+            try patched.write(to: stage)
+            for args in [["--force", "--sign", "-"], ["--verify", "--strict"]] {
+                let sign = Process()
+                sign.executableURL = URL(filePath: "/usr/bin/codesign")
+                sign.arguments = args + [stage.path]
+                try sign.run()
+                sign.waitUntilExit()
+                guard sign.terminationStatus == 0 else {
+                    NSLog("Vintide: audio driver signing failed for %@", binary.path)
+                    return
+                }
             }
+            _ = try files.replaceItemAt(binary, withItemAt: stage)
+        } catch {
+            NSLog("Vintide: cannot update audio driver: %@", error.localizedDescription)
         }
-        return nil
     }
 
     typealias Report = @Sendable (String, URLSessionTask?) -> Void

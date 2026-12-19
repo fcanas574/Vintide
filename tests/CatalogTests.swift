@@ -42,36 +42,18 @@ struct CatalogTests {
         precondition(!CommandError(details: "hoyokprotect.sys\nother wdfldr.sys not found").missingDriverLoader)
         precondition(GenshinNetwork.hasLocalRedirect("127.0.0.1 localhost game.hoyoverse.com"))
         precondition(!GenshinNetwork.hasLocalRedirect("# 0.0.0.0 mihoyo.com\n127.0.0.1 notmihoyo.com"))
-        let coreAudioFolder = FileManager.default.temporaryDirectory
-            .appending(path: "vintide-coreaudio-" + UUID().uuidString)
-        try FileManager.default.createDirectory(at: coreAudioFolder,
-            withIntermediateDirectories: true)
-        let coreAudio = coreAudioFolder.appending(path: "winecoreaudio.so")
-        var fixture = Array("prefix".utf8)
-        fixture.append(contentsOf: "auoudef ".utf8)
-        fixture.append(contentsOf: "middle".utf8)
-        fixture.append(contentsOf: "auoudef ".utf8)
-        fixture.append(contentsOf: "suffix".utf8)
-        try Data(fixture).write(to: coreAudio)
-
-        Engine.patchWineCoreAudio(in: coreAudio)
-        fixture = Array(try Data(contentsOf: coreAudio))
-        var expectedFixture = Array("prefix".utf8)
-        expectedFixture.append(contentsOf: "auouahal".utf8)
-        expectedFixture.append(contentsOf: "middle".utf8)
-        expectedFixture.append(contentsOf: "auoudef ".utf8)
-        expectedFixture.append(contentsOf: "suffix".utf8)
-        precondition(fixture == expectedFixture)
-
-        let patchedBytes = fixture
-        Engine.patchWineCoreAudio(in: coreAudio)
-        let reread = try Data(contentsOf: coreAudio)
-        precondition(Array(reread) == patchedBytes)
-
-        let missingCoreAudio = coreAudioFolder.appending(path: "missing-winecoreaudio.so")
-        Engine.patchWineCoreAudio(in: missingCoreAudio)
-        precondition(!FileManager.default.fileExists(atPath: missingCoreAudio.path))
-        try FileManager.default.removeItem(at: coreAudioFolder)
+        // Instruction bytes from the installed x86_64 driver at 0x3396 and 0x5924.
+        let mov = Data([0x48, 0xb8])
+        let store = Data([0x48, 0x89, 0x45, 0xd0, 0xc7, 0x45, 0xd8, 0x6c, 0x70, 0x70, 0x61])
+        let defaultUnit = mov + Data("uoua fed".utf8) + store
+        let hal = mov + Data("uoualaha".utf8) + store
+        let midi = mov + Data("uoua fed".utf8) + Data([0x48, 0x89, 0x85, 0xc0, 0xfd, 0xff, 0xff])
+        precondition(Engine.halAudioDriver(defaultUnit + midi) == hal + midi)
+        precondition(Engine.halAudioDriver(midi + defaultUnit) == midi + hal)
+        precondition(Engine.halAudioDriver(hal + midi) == nil)
+        precondition(Engine.halAudioDriver(defaultUnit + defaultUnit) == nil)
+        precondition(Engine.halAudioDriver(midi) == nil)
+        precondition(Engine.halAudioDriver(Data("auoudef ".utf8)) == nil)
         try await checkAppUpdates()
         try await checkSpaceFiles()
         try checkLibrary()
