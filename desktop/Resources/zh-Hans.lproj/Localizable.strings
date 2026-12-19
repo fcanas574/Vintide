@@ -141,7 +141,8 @@
 "Unpacking %@…" = "正在解压 %@…";
 "Could not unpack Wine. Check available storage and retry." = "无法解压 Wine。请检查可用存储空间并重试。";
 "The download did not match the expected file. Please try again." = "下载文件与预期不符。请重试。";
-"Wine requires Rosetta on Apple Silicon. %@" = "Apple silicon 上的 Wine 需要 Rosetta。%@";
+"This Mac couldn’t run an Intel test program. Install Rosetta if prompted. If it’s already installed, restart your Mac and try again." = "这台 Mac 无法运行 Intel 测试程序。请按提示安装 Rosetta。如果已安装，请重新启动 Mac 后再试。";
+"Rosetta works, but %@ couldn’t start (%@). Try another engine." = "Rosetta 运行正常，但无法启动 %@（%@）。请尝试其他引擎。";
 "%@ could not start. Try another engine." = "无法启动 %@。请尝试其他引擎。";
 "Open Graphics in this space and set up %@ again or choose another option." = "打开此空间的“图形”并重新设置 %@，或选择其他选项。";
 "This graphics option isn’t supported on this Mac." = "此 Mac 不支持此图形选项。";

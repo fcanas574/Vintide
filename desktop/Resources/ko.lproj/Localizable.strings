@@ -135,7 +135,8 @@
 "Unpacking %@…" = "%@ 압축 해제 중…";
 "Could not unpack Wine. Check available storage and retry." = "Wine 압축을 해제할 수 없습니다. 저장 공간을 확인하고 다시 시도하세요.";
 "The download did not match the expected file. Please try again." = "다운로드한 파일이 예상한 파일과 다릅니다. 다시 시도하세요.";
-"Wine requires Rosetta on Apple Silicon. %@" = "Apple silicon에서 Wine을 사용하려면 Rosetta가 필요합니다. %@";
+"This Mac couldn’t run an Intel test program. Install Rosetta if prompted. If it’s already installed, restart your Mac and try again." = "이 Mac에서 Intel 테스트 프로그램을 실행할 수 없습니다. 메시지가 표시되면 Rosetta를 설치하세요. 이미 설치했다면 Mac을 재시동한 후 다시 시도하세요.";
+"Rosetta works, but %@ couldn’t start (%@). Try another engine." = "Rosetta는 작동하지만 %@(%@)을 시작할 수 없습니다. 다른 엔진을 사용해 보세요.";
 "%@ could not start. Try another engine." = "%@을(를) 시작할 수 없습니다. 다른 엔진을 사용해 보세요.";
 "This graphics option isn’t supported on this Mac." = "이 Mac은 이 그래픽 옵션을 지원하지 않습니다.";
 "The graphics files are incomplete." = "그래픽 파일이 완전하지 않습니다.";

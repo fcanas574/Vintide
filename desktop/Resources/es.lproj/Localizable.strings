@@ -157,7 +157,8 @@
 "Unpacking %@…" = "Descomprimiendo %@…";
 "Could not unpack Wine. Check available storage and retry." = "No se pudo descomprimir Wine. Comprueba el espacio disponible e inténtalo de nuevo.";
 "The download did not match the expected file. Please try again." = "El archivo descargado no coincide con el esperado. Inténtalo de nuevo.";
-"Wine requires Rosetta on Apple Silicon. %@" = "Wine requiere Rosetta en Apple silicon. %@";
+"This Mac couldn’t run an Intel test program. Install Rosetta if prompted. If it’s already installed, restart your Mac and try again." = "Este Mac no pudo ejecutar un programa de prueba para Intel. Instala Rosetta si se te solicita. Si ya está instalada, reinicia el Mac y vuelve a intentarlo.";
+"Rosetta works, but %@ couldn’t start (%@). Try another engine." = "Rosetta funciona, pero no se pudo iniciar %@ (%@). Prueba con otro motor.";
 "%@ could not start. Try another engine." = "No se pudo iniciar %@. Prueba con otro motor.";
 "Open Graphics in this space and set up %@ again or choose another option." = "Abre «Gráficos» en este espacio y vuelve a configurar %@ o elige otra opción.";
 "This graphics option isn’t supported on this Mac." = "Este Mac no admite esta opción gráfica.";

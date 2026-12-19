@@ -201,20 +201,56 @@ enum Engine: String, CaseIterable, Identifiable {
     }
 
     private func probe(_ binary: URL, in folder: URL) throws {
-        let wine = Process()
-        wine.executableURL = binary
-        if self == .sikarugir {
-            var env = ProcessInfo.processInfo.environment
-            env["DYLD_LIBRARY_PATH"] = Self.libraries(in: folder)
-            wine.environment = env
-        }
-        wine.arguments = ["--version"]
-        do {
+        try checkLaunch(component: binary.lastPathComponent, translation: Self.canRunIntel) {
+            let wine = Process()
+            wine.executableURL = binary
+            if self == .sikarugir {
+                var env = ProcessInfo.processInfo.environment
+                env["DYLD_LIBRARY_PATH"] = Self.libraries(in: folder)
+                wine.environment = env
+            }
+            wine.arguments = ["--version"]
             try wine.run()
             wine.waitUntilExit()
-            if wine.terminationStatus == 0 { return }
+            return wine.terminationStatus == 0
+        }
+    }
+
+    static func architectureError(_ error: Error) -> Bool {
+        let ns = error as NSError
+        if ns.domain == NSPOSIXErrorDomain && ns.code == Int(EBADARCH) { return true }
+        if ns.domain == NSCocoaErrorDomain && ns.code == NSExecutableArchitectureMismatchError { return true }
+        guard let cause = ns.userInfo[NSUnderlyingErrorKey] as? NSError else { return false }
+        return cause.domain == NSPOSIXErrorDomain && cause.code == Int(EBADARCH)
+    }
+
+    // An installation receipt alone cannot tell us whether translation works.
+    static func canRunIntel() -> Bool? {
+        #if arch(arm64)
+        let test = Process()
+        test.executableURL = URL(filePath: "/usr/bin/arch")
+        test.arguments = ["-x86_64", "/usr/bin/true"]
+        do { try test.run() } catch { return nil }
+        test.waitUntilExit()
+        return test.terminationStatus == 0
+        #else
+        return nil
+        #endif
+    }
+
+    func checkLaunch(component: String, translation: () -> Bool?, launch: () throws -> Bool) throws {
+        do {
+            if try launch() { return }
         } catch {
-            throw Failure(localized("Wine requires Rosetta on Apple Silicon. %@", error.localizedDescription))
+            if Self.architectureError(error), let works = translation() {
+                guard works else {
+                    throw Failure(localized("This Mac couldn’t run an Intel test program. Install Rosetta if prompted. If it’s already installed, restart your Mac and try again."))
+                }
+                // Translation may have become available since the first attempt.
+                if (try? launch()) == true { return }
+                throw Failure(localized("Rosetta works, but %@ couldn’t start (%@). Try another engine.", rawValue, component))
+            }
+            throw Failure(localized("%@ could not start. Try another engine.", rawValue) + " (\(component)) " + error.localizedDescription)
         }
         throw Failure(localized("%@ could not start. Try another engine.", rawValue))
     }

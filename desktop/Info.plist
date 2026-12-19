@@ -40,7 +40,7 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>
-    <string>28</string>
+    <string>29</string>
     <key>SUPublicEDKey</key>
     <string>J9YEP/C5rCzu4GyJ0MD+55zJY+XfzG06gVTJjcwLg3M=</string>
     <key>SUFeedURL</key>
@@ -53,8 +53,10 @@
     <key>SURequireFeedBundleIdentifier</key><true/>
     <key>SUSendsSystemProfile</key><false/>
     <key>CFBundleShortVersionString</key>
-    <string>0.9.0</string>
+    <string>0.9.1</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Allow Windows apps and games running in Vintide to use your microphone.</string>
 </dict>
 </plist>

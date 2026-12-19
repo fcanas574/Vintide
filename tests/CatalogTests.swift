@@ -70,6 +70,30 @@ struct CatalogTests {
         precondition(Engine.options(for: Launcher.steam.rawValue, engines: engines(27)) == [.sikarugir, .stable, .alloy])
         precondition(Engine.options(for: Launcher.epic.rawValue, engines: engines(28)).isEmpty)
         precondition(SetupPlan.suggested(for: .epic, details: nil, engines: [.stable])?.engine == .wineDXVK)
+        let badCPU = NSError(domain: NSPOSIXErrorDomain, code: Int(EBADARCH))
+        let wrappedCPU = NSError(domain: NSCocoaErrorDomain, code: 0, userInfo: [NSUnderlyingErrorKey: badCPU])
+        var attempts = 0
+        try Engine.sikarugir.checkLaunch(component: "wine", translation: { true }) {
+            attempts += 1
+            if attempts == 1 { throw wrappedCPU }
+            return true
+        }
+        precondition(attempts == 2)
+        for works in [true, false] {
+            do {
+                try Engine.stable.checkLaunch(component: "wineserver", translation: { works }) { throw badCPU }
+                preconditionFailure()
+            } catch {
+                precondition(error.localizedDescription.contains("wineserver") == works)
+                precondition(error.localizedDescription.contains("Rosetta"))
+            }
+        }
+        do {
+            try Engine.stable.checkLaunch(component: "wine", translation: { preconditionFailure() }) {
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))
+            }
+            preconditionFailure()
+        } catch { precondition(!error.localizedDescription.contains("Rosetta")) }
         precondition(Engine.stable.path != Engine.sikarugir.path)
         let old = "Installed REG_DWORD 0x1\r\nVersion REG_SZ 14.42.34433.0\r\n"
         let current = "Installed REG_DWORD 0x1\r\nVersion REG_SZ v14.44.35211.00\r\nlog"

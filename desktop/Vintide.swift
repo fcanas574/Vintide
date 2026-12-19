@@ -1,5 +1,17 @@
+import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
+
+private enum MicrophoneAccess {
+    // Request microphone permission from the app bundle before Wine spawns
+    // child processes, so macOS TCC prompts cleanly rather than behind a game.
+    static func requestIfNeeded() async {
+        guard Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil,
+              AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined
+        else { return }
+        _ = await AVCaptureDevice.requestAccess(for: .audio)
+    }
+}
 
 private func execute(_ args: [String], wine: String, creatingGenshin: Bool = false,
                      serviceLog: WineServiceLog? = nil) async throws -> String {
@@ -1131,6 +1143,7 @@ struct Library: View {
                     return
                 }
             }
+            await MicrophoneAccess.requestIfNeeded()
             do {
                 if let game, game.epicID != nil {
                     let standalone = bottle == genshinLibrary?.spaceName
